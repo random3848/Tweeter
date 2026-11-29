@@ -63,7 +63,7 @@ class INaturalistAnimalRepositoryTest {
 
     @Test
     fun searchAnimals_searchesAnimalsByName() = runBlocking {
-        server.enqueue(jsonResponse(fixture("autocomplete_island_fox.json")))
+        server.enqueue(jsonResponse(fixture("autocomplete_species_island_fox.json")))
 
         repository.searchAnimals(" island fox ")
 
@@ -76,7 +76,7 @@ class INaturalistAnimalRepositoryTest {
 
     @Test
     fun searchAnimals_searchesOnlySpecies() = runBlocking {
-        server.enqueue(jsonResponse(fixture("autocomplete_island_fox.json")))
+        server.enqueue(jsonResponse(fixture("autocomplete_species_island_fox.json")))
 
         repository.searchAnimals("fox")
 
@@ -85,7 +85,7 @@ class INaturalistAnimalRepositoryTest {
 
     @Test
     fun searchAnimals_sendsUserAgent() = runBlocking {
-        server.enqueue(jsonResponse(fixture("autocomplete_island_fox.json")))
+        server.enqueue(jsonResponse(fixture("autocomplete_species_island_fox.json")))
 
         repository.searchAnimals("fox")
 
@@ -94,10 +94,10 @@ class INaturalistAnimalRepositoryTest {
 
     @Test
     fun searchAnimals_returnsCommonNamesInTheirOrder() = runBlocking {
-        server.enqueue(jsonResponse(fixture("autocomplete_island_fox.json")))
+        server.enqueue(jsonResponse(fixture("autocomplete_species_island_fox.json")))
 
         assertEquals(
-            listOf("Island Fox", "Gray Foxes", "Santa Cruz Island Fox"),
+            listOf("Island Fox", "Variable Flying-fox", "Dusky Flying Fox"),
             repository.searchAnimals("island fox")
         )
     }
@@ -262,7 +262,7 @@ class INaturalistAnimalRepositoryTest {
 
     @Test
     fun getAnimal_noExactMatch_findsNothingWithoutReadingTheTaxon() = runBlocking {
-        server.enqueue(jsonResponse(fixture("autocomplete_island_fox.json")))
+        server.enqueue(jsonResponse(fixture("autocomplete_all_ranks_island_fox.json")))
 
         assertNull(repository.getAnimal("fox"))
         assertEquals(1, server.requestCount)
@@ -270,7 +270,7 @@ class INaturalistAnimalRepositoryTest {
 
     @Test
     fun getAnimal_taxonUnreadable_throws() {
-        server.enqueue(jsonResponse(fixture("autocomplete_island_fox.json")))
+        server.enqueue(jsonResponse(fixture("autocomplete_all_ranks_island_fox.json")))
         server.enqueue(MockResponse.Builder().code(HTTP_SERVER_ERROR).build())
 
         assertThrows(AnimalLookupException::class.java) {
@@ -279,7 +279,7 @@ class INaturalistAnimalRepositoryTest {
     }
 
     private fun enqueueIslandFox() {
-        server.enqueue(jsonResponse(fixture("autocomplete_island_fox.json")))
+        server.enqueue(jsonResponse(fixture("autocomplete_all_ranks_island_fox.json")))
         server.enqueue(jsonResponse(fixture("taxon_island_fox.json")))
     }
 

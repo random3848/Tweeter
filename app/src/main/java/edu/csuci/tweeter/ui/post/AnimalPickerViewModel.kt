@@ -1,5 +1,6 @@
 package edu.csuci.tweeter.ui.post
 
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -54,14 +55,18 @@ class AnimalPickerViewModel(private val animalRepository: AnimalRepository) : Vi
 
     /**
      * Sets the field to [text] the user typed, forgetting any chosen animal and failed search, and
-     * searches it unless the user types more first.
+     * searches it unless the user types more first. Blank text hides the suggestions at once.
      */
     fun updateQuery(text: String) {
         query = text
         chosenAnimal = null
         searchFailed = false
-        searchJob?.cancel()
         // Cancelling the previous search keeps its late results from replacing these.
+        searchJob?.cancel()
+        if (text.isBlank()) {
+            suggestions = emptyList()
+            return
+        }
         searchJob = viewModelScope.launch {
             delay(TYPING_PAUSE_MILLIS)
             showSuggestionsFor(text)
@@ -72,6 +77,7 @@ class AnimalPickerViewModel(private val animalRepository: AnimalRepository) : Vi
         try {
             suggestions = animalRepository.searchAnimals(text)
         } catch (error: AnimalLookupException) {
+            Log.w(TAG, "Searching \"$text\" failed", error)
             suggestions = emptyList()
             searchFailed = true
         }
@@ -96,6 +102,8 @@ class AnimalPickerViewModel(private val animalRepository: AnimalRepository) : Vi
 
     /** Creates ViewModels that search the app's shared [AnimalRepository]. */
     companion object {
+        private const val TAG = "AnimalPickerViewModel"
+
         /** Supplies the animal repository from the application container. */
         val factory = viewModelFactory {
             initializer {
