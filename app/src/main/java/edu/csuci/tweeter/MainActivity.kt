@@ -1,5 +1,6 @@
 package edu.csuci.tweeter
 
+import android.app.UiModeManager
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -38,9 +39,18 @@ class MainActivity : ComponentActivity() {
             showTappedPost(intent)
         }
         val themeRepository = (application as TweeterApplication).container.themeRepository
+        val uiModeManager = getSystemService(UiModeManager::class.java)
         setContent {
             val darkTheme = isDarkTheme(themeRepository)
             SideEffect {
+                val nightMode = if (darkTheme) {
+                    UiModeManager.MODE_NIGHT_YES
+                } else {
+                    UiModeManager.MODE_NIGHT_NO
+                }
+                if (uiModeManager.nightMode != nightMode) {
+                    uiModeManager.setApplicationNightMode(nightMode)
+                }
                 val barStyle = if (darkTheme) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
                 } else {
