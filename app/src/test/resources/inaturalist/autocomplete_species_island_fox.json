@@ -1,0 +1,28 @@
+{
+  "total_results": 3,
+  "page": 1,
+  "per_page": 10,
+  "results": [
+    {
+      "id": 42077,
+      "name": "Urocyon littoralis",
+      "preferred_common_name": "Island Fox",
+      "rank": "species",
+      "matched_term": "Island Fox"
+    },
+    {
+      "id": 40884,
+      "name": "Pteropus hypomelanus",
+      "preferred_common_name": "Variable Flying-fox",
+      "rank": "species",
+      "matched_term": "Island Flying Fox"
+    },
+    {
+      "id": 40889,
+      "name": "Pteropus brunneus",
+      "preferred_common_name": "Dusky Flying Fox",
+      "rank": "species",
+      "matched_term": "Percy Island Flying Fox"
+    }
+  ]
+}

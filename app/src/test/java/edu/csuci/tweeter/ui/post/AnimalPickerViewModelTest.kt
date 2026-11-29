@@ -75,6 +75,26 @@ class AnimalPickerViewModelTest {
     }
 
     @Test
+    fun updateQuery_blank_hidesSuggestionsAtOnce() {
+        val viewModel = createViewModel()
+        viewModel.typeQuery("hawk")
+
+        viewModel.updateQuery("")
+
+        assertEquals(emptyList<String>(), viewModel.suggestions)
+    }
+
+    @Test
+    fun updateQuery_blank_searchesNothing() {
+        val repository = CountingAnimalRepository()
+        val viewModel = AnimalPickerViewModel(repository)
+
+        viewModel.typeQuery(" ")
+
+        assertEquals(emptyList<String>(), repository.queries)
+    }
+
+    @Test
     fun chooseAnimal_fillsFieldAndHidesSuggestions() {
         val viewModel = createViewModel()
         viewModel.typeQuery("fox")
