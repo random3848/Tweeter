@@ -45,13 +45,15 @@ internal class INaturalistTaxa(val results: List<Taxon>) {
         val postedName: String
             get() = commonName?.takeIf { it.isNotBlank() } ?: name
 
-        /**
-         * Whether [text] is the taxon's common or scientific name, ignoring case, or another name
-         * the search matched, such as "Monarch Butterfly" for the Monarch, which older posts may
-         * use.
-         */
+        /** Whether [text] is the taxon's common or scientific name, ignoring case. */
         fun isNamed(text: String): Boolean =
-            listOfNotNull(postedName, name, matchedTerm).any { it.equals(text, ignoreCase = true) }
+            postedName.equals(text, ignoreCase = true) || name.equals(text, ignoreCase = true)
+
+        /**
+         * Whether [text], ignoring case, is another name the search matched the taxon by, such as
+         * "Monarch Butterfly" for the Monarch, which older posts may use.
+         */
+        fun isAlsoCalled(text: String): Boolean = matchedTerm.equals(text, ignoreCase = true)
 
         // Its first licensed photo in the large size, which fills a phone's width, if iNaturalist
         // sent the photos (only /v1/taxa/{id} does), and otherwise its default photo, which is

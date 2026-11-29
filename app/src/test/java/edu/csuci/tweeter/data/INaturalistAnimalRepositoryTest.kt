@@ -283,6 +283,20 @@ class INaturalistAnimalRepositoryTest {
     }
 
     @Test
+    fun getAnimal_anotherTaxonsOtherNameFirst_readsTheTaxonNamedSo() = runBlocking {
+        val flyingFox = """{"id": 40884, "name": "Pteropus hypomelanus", """ +
+            """"preferred_common_name": "Variable Flying-fox", "matched_term": "Island Fox"}"""
+        val islandFox = taxon(ISLAND_FOX_TAXON_ID, "Urocyon littoralis", commonName = "Island Fox")
+        server.enqueue(jsonResponse(autocompleteOf(flyingFox, islandFox)))
+        server.enqueue(jsonResponse(fixture("taxon_island_fox.json")))
+
+        repository.getAnimal("Island Fox")
+
+        server.takeRequest()
+        assertEquals("/v1/taxa/$ISLAND_FOX_TAXON_ID", server.takeRequest().url.encodedPath)
+    }
+
+    @Test
     fun getAnimal_matchesScientificName() = runBlocking {
         enqueueIslandFox()
 

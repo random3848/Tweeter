@@ -1,5 +1,6 @@
 package edu.csuci.tweeter.ui.animal
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,7 +49,7 @@ private const val PHOTO_ASPECT_RATIO = 4f / 3f
  * @param onRetry Looks the animal up again, after a lookup failed.
  */
 @Composable
-fun AnimalDetailsHeader(uiState: AnimalDetailsUiState, onRetry: () -> Unit) {
+internal fun AnimalDetailsHeader(uiState: AnimalDetailsUiState, onRetry: () -> Unit) {
     Column {
         when (uiState) {
             AnimalDetailsUiState.Loading -> LookupInProgress()
@@ -93,7 +94,7 @@ private fun LookupInProgress() {
 }
 
 @Composable
-private fun LookupMessage(textResource: Int) {
+private fun LookupMessage(@StringRes textResource: Int) {
     Text(
         text = stringResource(textResource),
         style = MaterialTheme.typography.bodyMedium,
