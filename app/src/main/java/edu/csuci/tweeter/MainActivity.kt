@@ -48,9 +48,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     UiModeManager.MODE_NIGHT_NO
                 }
-                if (uiModeManager.nightMode != nightMode) {
-                    uiModeManager.setApplicationNightMode(nightMode)
-                }
+                uiModeManager.setApplicationNightMode(nightMode)
                 val barStyle = if (darkTheme) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
                 } else {
