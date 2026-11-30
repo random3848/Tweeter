@@ -4,6 +4,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -97,6 +98,10 @@ class FirestorePrivacyRepository(
                 )
             }
         }.await()
+
+        if (!isPrivate) {
+            approvePendingRequestsWhilePublic(uid)
+        }
     }
 
     override suspend fun cancelRequest(ownerUid: String) {
@@ -104,29 +109,76 @@ class FirestorePrivacyRepository(
     }
 
     override suspend fun acceptRequest(requesterUid: String) {
-        val ownerUid = registeredUid()
-        require(ownerUid != requesterUid)
-
-        val pending = request(ownerUid, requesterUid)
-        val follower = profiles.document(ownerUid)
-            .collection("followers")
-            .document(requesterUid)
-
-        firestore.runTransaction { transaction ->
-            val snapshot = transaction.get(pending)
-
-            if (snapshot.exists()) {
-                transaction.set(
-                    follower,
-                    mapOf("followerUid" to requesterUid)
-                )
-                transaction.delete(pending)
-            }
-        }.await()
+        approveRequest(
+            ownerUid = registeredUid(),
+            requesterUid = requesterUid,
+            requirePublic = false
+        )
     }
 
     override suspend fun declineRequest(requesterUid: String) {
         request(registeredUid(), requesterUid).delete().await()
+    }
+
+    private suspend fun approvePendingRequestsWhilePublic(ownerUid: String) {
+        val requests = profiles.document(ownerUid)
+            .collection("followRequests")
+            .get(Source.SERVER)
+            .await()
+
+        for (document in requests.documents) {
+            val remainsPublic = approveRequest(
+                ownerUid = ownerUid,
+                requesterUid = document.id,
+                requirePublic = true
+            )
+
+            if (!remainsPublic) {
+                return
+            }
+        }
+    }
+
+    // Returns false when automatic approval stops because the account is private.
+    private suspend fun approveRequest(
+        ownerUid: String,
+        requesterUid: String,
+        requirePublic: Boolean
+    ): Boolean {
+        require(ownerUid != requesterUid)
+        check(registeredUid() == ownerUid) {
+            "The logged-in account changed"
+        }
+
+        val profile = profiles.document(ownerUid)
+        val pending = request(ownerUid, requesterUid)
+        val follower = profile.collection("followers").document(requesterUid)
+
+        return firestore.runTransaction { transaction ->
+            val profileSnapshot = transaction.get(profile)
+            val requestSnapshot = transaction.get(pending)
+            val followerSnapshot = transaction.get(follower)
+
+            if (requirePublic &&
+                (!profileSnapshot.exists() || profileSnapshot.getBoolean("isPrivate") == true)
+            ) {
+                return@runTransaction false
+            }
+
+            if (requestSnapshot.exists()) {
+                // An already accepted follower needs no additional write.
+                if (!followerSnapshot.exists()) {
+                    transaction.set(
+                        follower,
+                        mapOf("followerUid" to requesterUid)
+                    )
+                }
+
+                transaction.delete(pending)
+            }
+
+            true
+        }.await()
     }
 
     private fun request(ownerUid: String, requesterUid: String): DocumentReference =
