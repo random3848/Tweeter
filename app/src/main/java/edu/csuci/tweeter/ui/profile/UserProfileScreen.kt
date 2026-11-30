@@ -99,16 +99,30 @@ fun UserProfileScreen(
             }
 
             is UserProfileUiState.Loaded -> {
+                val followViewModel: FollowViewModel = viewModel(
+                    key = "follow:$userUid",
+                    factory = FollowViewModel.createFactory(userUid)
+                )
+                val followState by followViewModel.uiState.collectAsStateWithLifecycle()
+
+                val postsArePrivate = state.profile.isPrivate &&
+                    !state.isOwnProfile &&
+                    !followState.isFollowing
+
                 ProfileContent(
                     profile = state.profile,
                     table = state.table,
-                    rows = state.rows
+                    rows = if (postsArePrivate) IntArray(0) else state.rows,
+                    postsArePrivate = postsArePrivate
                 ) {
                     ProfileFollowControls(
                         userUid = userUid,
                         isLoggedIn = state.isLoggedIn,
-                        onLogIn = onLogIn
+                        isPrivate = state.profile.isPrivate,
+                        onLogIn = onLogIn,
+                        followViewModel = followViewModel
                     )
+
                     ReportUserButton(
                         userUid = userUid,
                         isLoggedIn = state.isLoggedIn,
@@ -124,8 +138,10 @@ fun UserProfileScreen(
 private fun ProfileFollowControls(
     userUid: String,
     isLoggedIn: Boolean,
+    isPrivate: Boolean,
     onLogIn: () -> Unit,
     followViewModel: FollowViewModel = viewModel(
+        key = "follow:$userUid",
         factory = FollowViewModel.createFactory(userUid)
     )
 ) {
@@ -146,10 +162,10 @@ private fun ProfileFollowControls(
 
     FilledTonalButton(
         onClick = {
-            if (state.isFollowing) {
-                followViewModel.unfollow()
-            } else {
-                followViewModel.follow()
+            when {
+                state.isRequested -> followViewModel.cancelRequest()
+                state.isFollowing -> followViewModel.unfollow()
+                else -> followViewModel.follow()
             }
         },
         enabled = state.canFollow && !state.isLoading && !state.isChanging,
@@ -160,12 +176,21 @@ private fun ProfileFollowControls(
     ) {
         Text(
             text = stringResource(
-                if (state.isFollowing) {
-                    R.string.profile_unfollow
-                } else {
-                    R.string.profile_follow
+                when {
+                    state.isRequested -> R.string.profile_requested
+                    state.isFollowing -> R.string.profile_unfollow
+                    isPrivate -> R.string.profile_request_follow
+                    else -> R.string.profile_follow
                 }
             )
+        )
+    }
+
+    if (state.isRequested) {
+        Text(
+            text = stringResource(R.string.profile_request_pending),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 
@@ -175,6 +200,7 @@ private fun ProfileFollowControls(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error
         )
+
         if (!state.canFollow) {
             TextButton(onClick = followViewModel::retry) {
                 Text(text = stringResource(R.string.profile_follow_retry))
