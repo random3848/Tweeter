@@ -11,7 +11,6 @@ import edu.csuci.tweeter.data.AnimalRepository
 import edu.csuci.tweeter.data.BookmarkRepository
 import edu.csuci.tweeter.data.CameraFileStore
 import edu.csuci.tweeter.data.CommentRepository
-import edu.csuci.tweeter.data.FakeAnimalRepository
 import edu.csuci.tweeter.data.FirebaseAccountRepository
 import edu.csuci.tweeter.data.FirebasePhotoRepository
 import edu.csuci.tweeter.data.FirestoreBookmarkRepository
@@ -24,6 +23,7 @@ import edu.csuci.tweeter.data.FirestoreProfileRepository
 import edu.csuci.tweeter.data.FirestoreReportRepository
 import edu.csuci.tweeter.data.FollowRepository
 import edu.csuci.tweeter.data.GuestSignIn
+import edu.csuci.tweeter.data.INaturalistAnimalRepository
 import edu.csuci.tweeter.data.LikeRepository
 import edu.csuci.tweeter.data.NumberStore
 import edu.csuci.tweeter.data.PhotoRepository
@@ -35,6 +35,8 @@ import edu.csuci.tweeter.data.ProfileRepository
 import edu.csuci.tweeter.data.ProfileSaver
 import edu.csuci.tweeter.data.ReportRepository
 import edu.csuci.tweeter.data.SharedPreferencesNumberStore
+import edu.csuci.tweeter.data.SharedPreferencesThemeRepository
+import edu.csuci.tweeter.data.ThemeRepository
 import edu.csuci.tweeter.location.DeviceLocationProvider
 import edu.csuci.tweeter.location.LastLocationStore
 import edu.csuci.tweeter.location.LocationTagRemover
@@ -65,6 +67,9 @@ private const val SHARING_STOP_TIMEOUT_MILLIS = 5_000L
 
 // The shared preferences file of what the app remembers on the device between runs.
 private const val SAVED_NUMBERS_FILE = "saved_numbers"
+
+// Where iNaturalist's API is, which the app's animals come from.
+private const val INATURALIST_API_URL = "https://api.inaturalist.org"
 
 /**
  * The objects the whole app shares, created once by [TweeterApplication].
@@ -194,10 +199,26 @@ class AppContainer(private val context: Context) {
     }
 
     /**
-     * The animals a post can be tagged with: a fixed list in memory until the iNaturalist
-     * repository is built; that work replaces this.
+     * The user's theme choice, kept in SharedPreferences. The first screen needs it before its
+     * first frame, so [prepareFirstScreens] reads it on a background thread.
      */
-    val animalRepository: AnimalRepository = FakeAnimalRepository()
+    val themeRepository: ThemeRepository by lazy {
+        SharedPreferencesThemeRepository(
+            context.getSharedPreferences(
+                SharedPreferencesThemeRepository.PREFS_NAME,
+                Context.MODE_PRIVATE
+            )
+        )
+    }
+
+    /** The animals a post can be tagged with and what is known about them, from iNaturalist. */
+    val animalRepository: AnimalRepository by lazy {
+        INaturalistAnimalRepository(
+            baseUrl = INATURALIST_API_URL,
+            userAgent = HTTP_USER_AGENT,
+            ioDispatcher = Dispatchers.IO
+        )
+    }
 
     /**
      * Saves profiles and deletes the photos the saves leave unused, waiting for the server in
@@ -267,7 +288,7 @@ class AppContainer(private val context: Context) {
     }
 
     // Checks for rare animals posted near the logged-in user, judging rarity by the app's own
-    // posts until the iNaturalist repository is built; that work replaces PostCountRarity here.
+    // posts.
     private val rareAnimalCheck: RareAnimalCheck by lazy {
         RareAnimalCheck(
             accountRepository = accountRepository,
@@ -330,16 +351,20 @@ class AppContainer(private val context: Context) {
 
     /**
      * Gets ready, on background threads, what the first screens use: the repositories they read,
-     * and the map engine, so that opening Map doesn't load it on the main thread. Their first use
-     * loads classes, settings and native libraries. Started from `MainActivity.onCreate`, that
-     * work runs on other cores while the activity starts, instead of on the main thread while the
-     * first frames wait; a process WorkManager starts for a check, which shows nothing, skips it.
+     * the saved theme, and the map engine, so that opening Map doesn't load it on the main thread.
+     * Their first use loads classes, settings and native libraries. Started from
+     * `MainActivity.onCreate`, that work runs on other cores while the activity starts, instead of
+     * on the main thread while the first frames wait; a process WorkManager starts for a check,
+     * which shows nothing, skips it.
      */
     fun prepareFirstScreens() {
         applicationScope.launch {
             postRepository
             profileRepository
             accountRepository
+            // Reading themeChoice makes the repository load the preference file, which waits for
+            // the disk, here instead of the main thread.
+            themeRepository.themeChoice
         }
         applicationScope.launch { startMapEngine() }
     }

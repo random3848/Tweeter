@@ -44,10 +44,10 @@
     <string name="feed_order_best">Best</string>
     <string name="feed_order_newest">Newest</string>
     <string name="feed_order_top">Top</string>
-    <string name="feed_friends">Friends</string>
-    <string name="feed_friends_empty">No posts from friends yet. Friends are people you follow who follow you back.</string>
-    <string name="feed_friends_unknown">Could not load your friends.</string>
-    <string name="feed_friends_retry">Retry</string>
+    <string name="feed_following">Following</string>
+    <string name="feed_following_empty">No posts from people you follow yet.</string>
+    <string name="feed_following_unknown">Could not load who you follow.</string>
+    <string name="feed_following_retry">Retry</string>
     <plurals name="feed_like_count">
         <item quantity="one">%1$d like</item>
         <item quantity="other">%1$d likes</item>
@@ -57,10 +57,10 @@
     <string name="map_post_photo_description">Photo taken here</string>
     <string name="map_popup_open">See the post on Home</string>
     <string name="map_filter_all">All</string>
-    <string name="map_filter_friends">Friends</string>
+    <string name="map_filter_following">Following</string>
     <string name="map_filter_mine">Mine</string>
-    <string name="map_friends_unknown">Could not load your friends.</string>
-    <string name="map_friends_retry">Retry</string>
+    <string name="map_following_unknown">Could not load who you follow.</string>
+    <string name="map_following_retry">Retry</string>
 
     <plurals name="profile_post_count">
         <item quantity="one">%d post</item>
@@ -124,6 +124,7 @@
     <string name="post_animal_label">Animal</string>
     <string name="post_animal_hint">Search for the animal, or leave this empty if you\'re not sure.</string>
     <string name="post_animal_not_chosen">Choose an animal from the list, or clear this field.</string>
+    <string name="post_animal_search_failed">Couldn\'t reach iNaturalist to find animals. Check your connection and keep typing to try again.</string>
 
     <string name="location_picker_use_my_location">Use my location</string>
     <string name="location_picker_no_fix">Couldn\'t get your location. Tap the map instead.</string>
@@ -203,6 +204,10 @@
         <item quantity="other">%d followers</item>
     </plurals>
 
+    <string name="theme_title">Theme</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+
     <string name="notification_channel_animals_near_you">Rare animals near you</string>
     <string name="notification_channel_animals_near_you_description">When someone posts a rare animal near where you last used the app.</string>
     <string name="notification_rare_animal_title">Rare animal nearby: %1$s</string>
@@ -216,5 +221,11 @@
     <!-- A popular post has many likes, so the count (%1$s) is never one. -->
     <string name="notification_popular_post_text">%1$s likes · %2$s</string>
     <string name="notification_popular_post_text_no_place">%1$s likes</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_account">Account</string>
+    <string name="settings_logging_out">Logging out…</string>
+    <string name="settings_log_out_failed">Could not log out. Please try again.</string>
 
 </resources>
