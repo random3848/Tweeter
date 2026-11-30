@@ -149,7 +149,9 @@ private fun PostItems(
                 // neither matches.
                 isMine = loggedInUid != null && posts.authorUid(row) == loggedInUid,
                 onOpenProfile = onOpenProfile,
-                onDelete = onDelete
+                onDelete = onDelete,
+                isLoggedIn = loggedInUid != null,
+                onLogIn = onLogIn
             )
             PhotoWithMapLabel(
                 postId = postId,
@@ -170,17 +172,7 @@ private fun PostItems(
                     isOpen = showsComments,
                     onClick = { showsComments = !showsComments }
                 )
-                // Other users' posts only; one shared while logged out has nobody to report.
-                val authorUid = posts.authorUid(row)
-                if (authorUid.isNotBlank() && authorUid != loggedInUid) {
-                    ReportPostButton(
-                        postId = postId,
-                        authorUid = authorUid,
-                        isLoggedIn = loggedInUid != null,
-                        onLogIn = onLogIn,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
+
                 // Takes the leftover width, which puts the bookmark at the right end.
                 Spacer(modifier = Modifier.weight(1f))
                 BookmarkButton(
@@ -228,7 +220,9 @@ private fun PostHeader(
     authorUid: String,
     isMine: Boolean,
     onOpenProfile: (String) -> Unit,
-    onDelete: (String) -> Unit
+    onDelete: (String) -> Unit,
+    isLoggedIn: Boolean,
+    onLogIn: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -276,6 +270,13 @@ private fun PostHeader(
 
         if (isMine) {
             DeletePostButton(postId = postId, onDelete = onDelete)
+        } else if (authorUid.isNotBlank()) {
+            ReportPostButton(
+                postId = postId,
+                authorUid = authorUid,
+                isLoggedIn = isLoggedIn,
+                onLogIn = onLogIn
+            )
         }
     }
 }

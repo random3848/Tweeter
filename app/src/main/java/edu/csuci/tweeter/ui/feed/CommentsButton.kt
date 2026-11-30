@@ -61,7 +61,7 @@ fun CommentsButton(
         if (!state.isLoading && !state.hasFailed && commentCount > 0) {
             Text(
                 text = commentCount.toString(),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(end = 8.dp)
             )
