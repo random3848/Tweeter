@@ -8,25 +8,35 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import edu.csuci.tweeter.TweeterApplication
 import edu.csuci.tweeter.data.AccountRepository
+import edu.csuci.tweeter.data.Avatar
 import edu.csuci.tweeter.data.FollowRepository
+import edu.csuci.tweeter.data.Post
+import edu.csuci.tweeter.data.PostCategory
 import edu.csuci.tweeter.data.PostDeleter
 import edu.csuci.tweeter.data.PostLookup
 import edu.csuci.tweeter.data.PostLookupException
 import edu.csuci.tweeter.data.PostRepository
 import edu.csuci.tweeter.data.PostRows
 import edu.csuci.tweeter.data.PostTable
+import edu.csuci.tweeter.location.DeviceLocationProvider
+import edu.csuci.tweeter.location.GeoPoint
+import edu.csuci.tweeter.location.LastLocationStore
+import edu.csuci.tweeter.location.distanceMetersTo
 import edu.csuci.tweeter.ui.ChoicePerUser
 import edu.csuci.tweeter.ui.UserChoice
 import edu.csuci.tweeter.ui.following.FollowedUsers
 import edu.csuci.tweeter.ui.following.FollowedUsersReader
 import edu.csuci.tweeter.ui.navigation.ShowPostRequest
 import java.time.Clock
+import java.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -84,6 +94,7 @@ private class ListedFeed(
  *     until they're read, since the posts don't wait for them.
  * @property isLoggedIn Whether a user is logged in, not a guest: the feed lets them like and save
  *     posts, and opens Log in for guests who try.
+ * @property filterState The current category and distance filter state.
  */
 data class FeedUiState(
     val listedPosts: PostRows = PostRows.EMPTY,
@@ -94,7 +105,8 @@ data class FeedUiState(
     val positionToShow: Int? = null,
     val likedPostIds: Set<String> = emptySet(),
     val bookmarkedPostIds: Set<String> = emptySet(),
-    val isLoggedIn: Boolean = false
+    val isLoggedIn: Boolean = false,
+    val filterState: FeedFilterState = FeedFilterState()
 ) {
     /** Every post, newest first, of which the feed shows [listedPosts]. */
     val posts: PostTable
@@ -118,6 +130,8 @@ data class FeedUiState(
  * @param postLookup Tells the feed whether a post it was asked to show, but can't find, was
  *     deleted, so that it withdraws the request.
  * @param showOnMapRequest Where [showOnMap] asks Map to show a post.
+ * @param lastLocationStore Where the device location is stored.
+ * @param deviceLocationProvider Gets location fixes.
  * @param postsDispatcher Where posts are put in order and the post to show is found: off the main
  *     thread, since each is a pass over the posts.
  * @param clock The time posts are aged by for [FeedOrder.BEST].
@@ -133,6 +147,8 @@ class FeedViewModel(
     private val showInFeedRequest: ShowPostRequest,
     private val postLookup: PostLookup,
     private val showOnMapRequest: ShowPostRequest,
+    private val lastLocationStore: LastLocationStore? = null,
+    private val deviceLocationProvider: DeviceLocationProvider? = null,
     postsDispatcher: CoroutineDispatcher,
     private val clock: Clock,
     sharing: SharingStarted
@@ -141,23 +157,37 @@ class FeedViewModel(
 
     private val followedUsersReader = FollowedUsersReader(followRepository)
 
-    // What the user or guest chose and whose posts it shows, reading who the user follows
-    // for Following. Collected once, in [uiState], so they are read once.
+    private val _filterState = MutableStateFlow(FeedFilterState())
+
+    /** The current category and distance filter state. */
+    val filterState: StateFlow<FeedFilterState> = _filterState.asStateFlow()
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private val shown: Flow<ShownChoice> = choice.currentChoice().flatMapLatest { chosen ->
         val shownChoice = shownChoiceOf(chosen)
         authorsFor(chosen.uid, shownChoice).map { authors -> ShownChoice(shownChoice, authors) }
     }
 
-    // The order alone, which doesn't depend on who the user follows, so it's found without
-    // reading them.
     private val order: Flow<FeedOrder> = choice.currentChoice()
         .map { chosen -> shownChoiceOf(chosen).order }
         .distinctUntilChanged()
 
-    // Ranked when the user picks an order, and kept for every new table until they pick another.
+    private val filteredPosts: Flow<PostTable> = combine(
+        postRepository.getPostTable(),
+        _filterState
+    ) { posts, filters ->
+        val userLocation = if (filters.distanceFilter.maxMeters != null &&
+            lastLocationStore != null
+        ) {
+            lastLocationStore.lastLocation()
+        } else {
+            null
+        }
+        posts.filter(filters.categories, filters.distanceFilter, userLocation)
+    }
+
     private val rankedPosts: Flow<RankedPosts> =
-        combine(postRepository.getPostTable(), order, ::Pair)
+        combine(filteredPosts, order, ::Pair)
             .runningFold(null as RankedPosts?) { previous, (posts, order) ->
                 if (previous?.order == order) {
                     previous.withPosts(posts)
@@ -167,8 +197,6 @@ class FeedViewModel(
             }
             .filterNotNull()
 
-    // The posts listed for what the user chose, and the post asked to show, which is shown among
-    // everyone's posts or withdrawn when the feed doesn't list it.
     @OptIn(ExperimentalCoroutinesApi::class)
     private val listedFeed: Flow<ListedFeed> =
         combine(rankedPosts, shown, showInFeedRequest.postId) { ranked, shown, postToShow ->
@@ -182,14 +210,15 @@ class FeedViewModel(
     /**
      * The current state of the feed, updated whenever posts change, the user picks what to see,
      * who they follow changes, another screen asks the feed to show a post, or the user likes or
-     * saves a post or logs in or out.
+     * saves a post, logs in or out, or changes filters.
      */
     val uiState: StateFlow<FeedUiState> =
         combine(
             listedFeed,
             postLiker.likedPostIds(),
-            accountRepository.loggedInUid
-        ) { feed, likedPostIds, loggedInUid ->
+            accountRepository.loggedInUid,
+            _filterState
+        ) { feed, likedPostIds, loggedInUid, filterState ->
             FeedUiState(
                 listedPosts = feed.listedPosts,
                 choice = feed.shown.choice,
@@ -198,7 +227,8 @@ class FeedViewModel(
                 isLoading = false,
                 positionToShow = feed.positionToShow,
                 likedPostIds = likedPostIds,
-                isLoggedIn = loggedInUid != null
+                isLoggedIn = loggedInUid != null,
+                filterState = filterState
             )
         }
             .combine(postBookmarker.bookmarkedPostIdsStartingEmpty()) { state, bookmarkedPostIds ->
@@ -219,13 +249,26 @@ class FeedViewModel(
         this.choice.choose(choice)
     }
 
+    /** Applies new category and distance filters. */
+    fun applyFilters(categories: Set<PostCategory>, distanceFilter: DistanceFilter) {
+        _filterState.value = FeedFilterState(categories, distanceFilter)
+        if (distanceFilter != DistanceFilter.ANYWHERE && deviceLocationProvider != null) {
+            viewModelScope.launch {
+                deviceLocationProvider.saveRoughLocation()
+            }
+        }
+    }
+
+    /** Clears all active filters. */
+    fun clearFilters() {
+        _filterState.value = FeedFilterState()
+    }
+
     /** Reads who the user follows again, if reading it failed. */
     fun retryFollowed() {
         followedUsersReader.retry()
     }
 
-    // What the feed shows for [chosen]: the choice itself, except Best for a guest on
-    // Following, since guests follow nobody.
     private fun shownChoiceOf(chosen: UserChoice<FeedChoice>): FeedChoice {
         val isGuestOnFollowing = chosen.uid == null && chosen.value.showsOnlyFollowed
         return if (isGuestOnFollowing) FeedChoice.BEST else chosen.value
@@ -244,9 +287,6 @@ class FeedViewModel(
         FollowedUsers.Unknown -> FeedAuthors.UnknownFollowed
     }
 
-    // Shows the post asked for when the feed doesn't list it: among everyone's posts if the
-    // choice leaves its author out, or not at all if it was deleted, withdrawing the request, so
-    // that it can't scroll the feed later, when the user picks another choice.
     private suspend fun showUnlistedPost(feed: ListedFeed) {
         val postId = feed.unlistedPostToShow ?: return
         val posts = feed.listedPosts.table
@@ -258,10 +298,6 @@ class FeedViewModel(
         }
     }
 
-    // Withdraws the request for the post with [postId], which the feed's table doesn't hold, if
-    // the server doesn't hold it either: it was deleted. The table may come from Firestore's cache,
-    // from before the post was shared, so only the server can tell. While the server can't be
-    // reached, the request waits for the post.
     private suspend fun withdrawIfDeleted(postId: String) {
         val isKnownDeleted = try {
             !postLookup.holdsPost(postId)
@@ -311,6 +347,53 @@ class FeedViewModel(
         postDeleter.deleteOwnPost(uiState.value.posts, postId)
     }
 
+    private fun PostTable.filter(
+        categories: Set<PostCategory>,
+        distanceFilter: DistanceFilter,
+        userLocation: GeoPoint?
+    ): PostTable {
+        val matchingRows = (0 until size).filter { row ->
+            val matchesCategory = categories.isEmpty() ||
+                (
+                    animalType(row).isNotBlank() &&
+                        PostCategory.inferFor(animalType(row)) in categories
+                    )
+            val matchesDistance = distanceFilter.maxMeters == null ||
+                (
+                    userLocation != null &&
+                        GeoPoint(latitude(row), longitude(row)).distanceMetersTo(userLocation) <=
+                        distanceFilter.maxMeters!!
+                    )
+            matchesCategory && matchesDistance
+        }
+        if (matchingRows.size == size && categories.isEmpty() && distanceFilter.maxMeters == null) {
+            return this
+        }
+        val builder = PostTable.Builder(matchingRows.size)
+        for (row in matchingRows) {
+            val post = Post(
+                id = id(row),
+                authorUid = authorUid(row),
+                username = username(row),
+                avatar = Avatar(avatarInitials(row)),
+                locationName = locationName(row),
+                latitude = latitude(row),
+                longitude = longitude(row),
+                imageUri = imageUri(row),
+                caption = caption(row),
+                likeCount = likeCount(row),
+                commentCount = 0,
+                isLiked = false,
+                isBookmarked = false,
+                timestamp = Instant.ofEpochMilli(timestampMillis(row)),
+                animalType = animalType(row),
+                confidence = confidence(row)
+            )
+            builder.add(post)
+        }
+        return builder.build()
+    }
+
     companion object {
         /**
          * Creates a [FeedViewModel] that reads the app's shared posts, likes, bookmarks and
@@ -329,6 +412,8 @@ class FeedViewModel(
                     showInFeedRequest = application.container.showInFeedRequest,
                     postLookup = application.container.postLookup,
                     showOnMapRequest = application.container.showOnMapRequest,
+                    lastLocationStore = application.container.lastLocationStore,
+                    deviceLocationProvider = application.container.deviceLocationProvider,
                     postsDispatcher = Dispatchers.Default,
                     clock = Clock.systemUTC(),
                     sharing = application.container.whileScreenCollects

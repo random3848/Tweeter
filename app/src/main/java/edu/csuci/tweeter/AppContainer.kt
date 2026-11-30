@@ -259,7 +259,7 @@ class AppContainer(private val context: Context) {
     }
 
     // Where the device last was, which notifications of posts near the user measure from.
-    private val lastLocationStore: LastLocationStore by lazy { LastLocationStore(savedNumbers) }
+    internal val lastLocationStore: LastLocationStore by lazy { LastLocationStore(savedNumbers) }
 
     /** Location fixes, each saved as where the device last was. */
     val deviceLocationProvider: DeviceLocationProvider by lazy {

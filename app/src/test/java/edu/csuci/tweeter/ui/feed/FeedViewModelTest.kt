@@ -15,6 +15,7 @@ import edu.csuci.tweeter.data.LikeRepository
 import edu.csuci.tweeter.data.ListenerBookmarkRepository
 import edu.csuci.tweeter.data.PhotoRepository
 import edu.csuci.tweeter.data.Post
+import edu.csuci.tweeter.data.PostCategory
 import edu.csuci.tweeter.data.PostDeleter
 import edu.csuci.tweeter.data.PostLookup
 import edu.csuci.tweeter.data.PostLookupException
@@ -128,6 +129,32 @@ class FeedViewModelTest {
         repository.addPost(post)
 
         assertEquals(NEW_POST_ID, viewModel.uiState.value.posts.id(0))
+    }
+
+    @Test
+    fun applyFilters_filtersPostsByCategory() = runTest {
+        val birdPost = SAMPLE_POSTS[0].copy(id = "bird", animalType = "Bald Eagle")
+        val plantPost = SAMPLE_POSTS[1].copy(id = "plant", animalType = "Coast Live Oak")
+        val repository = FakePostRepository(listOf(birdPost, plantPost))
+        val viewModel = collectedFeedViewModel(repository)
+
+        viewModel.applyFilters(setOf(PostCategory.BIRDS), DistanceFilter.ANYWHERE)
+
+        assertEquals(1, viewModel.uiState.value.posts.size)
+        assertEquals("bird", viewModel.uiState.value.posts.id(0))
+    }
+
+    @Test
+    fun clearFilters_resetsPosts() = runTest {
+        val birdPost = SAMPLE_POSTS[0].copy(id = "bird", animalType = "Bald Eagle")
+        val plantPost = SAMPLE_POSTS[1].copy(id = "plant", animalType = "Coast Live Oak")
+        val repository = FakePostRepository(listOf(birdPost, plantPost))
+        val viewModel = collectedFeedViewModel(repository)
+
+        viewModel.applyFilters(setOf(PostCategory.BIRDS), DistanceFilter.ANYWHERE)
+        viewModel.clearFilters()
+
+        assertEquals(2, viewModel.uiState.value.posts.size)
     }
 
     @Test
