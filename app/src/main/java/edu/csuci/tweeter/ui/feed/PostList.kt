@@ -166,6 +166,7 @@ private fun PostItems(
                     onClick = { likes.onLike(postId) }
                 )
                 CommentsButton(
+                    postId = postId,
                     isOpen = showsComments,
                     onClick = { showsComments = !showsComments }
                 )
