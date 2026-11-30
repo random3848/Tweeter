@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- INK from the designs (ui/theme/Color.kt). -->
+    <!-- Colors from Color.kt (INK, PALE_GRAY, DARK_TEXT). -->
     <color name="ic_launcher_background">#111614</color>
     <color name="splash_background">#EEF1EE</color>
+    <color name="dark_text">#F4F6F5</color>
 </resources>

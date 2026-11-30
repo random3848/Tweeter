@@ -1,12 +1,16 @@
 package edu.csuci.tweeter.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,14 +26,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import edu.csuci.tweeter.R
 import edu.csuci.tweeter.ui.navigation.BackTopBar
+import edu.csuci.tweeter.ui.theme.BLUE
+import edu.csuci.tweeter.ui.theme.ThemeChoice
+import edu.csuci.tweeter.ui.theme.WHITE
 
 /**
- * Account settings, arranged in labelled sections.
+ * Account settings and preferences, arranged in labelled sections.
  *
  * @param onBack Returns to the previous screen.
  * @param onLoggedOut Opens Profile after logout.
  * @param modifier Applied to the whole screen.
- * @param settingsViewModel Supplies account actions and their status.
+ * @param settingsViewModel Supplies account actions, appearance preferences and their status.
+ * @param privacyViewModel Supplies account privacy and follow requests.
  */
 @Composable
 fun SettingsScreen(
@@ -44,6 +52,7 @@ fun SettingsScreen(
     )
 ) {
     val status by settingsViewModel.status.collectAsStateWithLifecycle()
+    val themeChoice by settingsViewModel.themeChoice.collectAsStateWithLifecycle()
     val privacy by privacyViewModel.uiState.collectAsStateWithLifecycle()
     val currentOnLoggedOut by rememberUpdatedState(onLoggedOut)
 
@@ -68,7 +77,6 @@ fun SettingsScreen(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
         ) {
-            // ADD THIS HERE:
             PrivacySettingsContent(
                 state = privacy,
                 enabled = status == SettingsStatus.READY || status == SettingsStatus.FAILED,
@@ -77,6 +85,29 @@ fun SettingsScreen(
                 onAccept = privacyViewModel::accept,
                 onDecline = privacyViewModel::decline
             )
+
+            Text(
+                text = stringResource(R.string.settings_appearance),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(
+                    start = 20.dp,
+                    top = 24.dp,
+                    end = 20.dp,
+                    bottom = 8.dp
+                )
+            )
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                ThemeSelector(
+                    themeChoice = themeChoice,
+                    onSelect = settingsViewModel::setThemeChoice,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+                )
+            }
 
             Text(
                 text = stringResource(R.string.settings_account),
@@ -126,6 +157,42 @@ fun SettingsScreen(
                     modifier = Modifier.padding(20.dp)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ThemeSelector(
+    themeChoice: ThemeChoice,
+    onSelect: (ThemeChoice) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        for (choice in ThemeChoice.entries) {
+            val selectedContainerColor = if (choice == ThemeChoice.LIGHT) {
+                BLUE
+            } else {
+                MaterialTheme.colorScheme.primary
+            }
+            val selectedLabelColor = if (choice == ThemeChoice.LIGHT) {
+                WHITE
+            } else {
+                MaterialTheme.colorScheme.onPrimary
+            }
+            FilterChip(
+                selected = themeChoice == choice,
+                onClick = { onSelect(choice) },
+                label = { Text(stringResource(choice.labelRes)) },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = selectedContainerColor,
+                    selectedLabelColor = selectedLabelColor,
+                    labelColor = MaterialTheme.colorScheme.onSurface
+                ),
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }

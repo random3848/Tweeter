@@ -124,6 +124,7 @@
     <string name="post_animal_label">Animal</string>
     <string name="post_animal_hint">Search for the animal, or leave this empty if you\'re not sure.</string>
     <string name="post_animal_not_chosen">Choose an animal from the list, or clear this field.</string>
+    <string name="post_animal_search_failed">Couldn\'t reach iNaturalist to find animals. Check your connection and keep typing to try again.</string>
 
     <string name="location_picker_use_my_location">Use my location</string>
     <string name="location_picker_no_fix">Couldn\'t get your location. Tap the map instead.</string>
@@ -203,6 +204,10 @@
         <item quantity="other">%d followers</item>
     </plurals>
 
+    <string name="theme_title">Theme</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+
     <string name="notification_channel_animals_near_you">Rare animals near you</string>
     <string name="notification_channel_animals_near_you_description">When someone posts a rare animal near where you last used the app.</string>
     <string name="notification_rare_animal_title">Rare animal nearby: %1$s</string>
@@ -218,6 +223,7 @@
     <string name="notification_popular_post_text_no_place">%1$s likes</string>
 
     <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
     <string name="settings_account">Account</string>
     <string name="settings_logging_out">Logging out…</string>
     <string name="settings_log_out_failed">Could not log out. Please try again.</string>
