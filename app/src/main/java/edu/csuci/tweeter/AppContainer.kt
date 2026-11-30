@@ -37,6 +37,7 @@ import edu.csuci.tweeter.data.ReportRepository
 import edu.csuci.tweeter.data.SharedPreferencesNumberStore
 import edu.csuci.tweeter.data.SharedPreferencesThemeRepository
 import edu.csuci.tweeter.data.ThemeRepository
+import edu.csuci.tweeter.data.keepCollectedFor
 import edu.csuci.tweeter.location.DeviceLocationProvider
 import edu.csuci.tweeter.location.LastLocationStore
 import edu.csuci.tweeter.location.LocationTagRemover
@@ -351,15 +352,21 @@ class AppContainer(private val context: Context) {
 
     /**
      * Gets ready, on background threads, what the first screens use: the repositories they read,
-     * the saved theme, and the map engine, so that opening Map doesn't load it on the main thread.
-     * Their first use loads classes, settings and native libraries. Started from
-     * `MainActivity.onCreate`, that work runs on other cores while the activity starts, instead of
-     * on the main thread while the first frames wait; a process WorkManager starts for a check,
-     * which shows nothing, skips it.
+     * the saved theme, the posts Feed shows, and the map engine, so that opening Map doesn't load
+     * it on the main thread. Their first use loads classes, settings and native libraries.
+     * Started from `MainActivity.onCreate`, that work runs on other cores while the activity
+     * starts, instead of on the main thread while the first frames wait; a process WorkManager
+     * starts for a check, which shows nothing, skips it.
+     *
+     * Feed starts reading posts only after its first frame is drawn, so the post table's listener
+     * is started here and kept running for as long as a screen's sharing outlives it
+     * ([whileScreenCollects]): Feed then finds the table read. If no screen collects it by then,
+     * the listener stops.
      */
     fun prepareFirstScreens() {
         applicationScope.launch {
-            postRepository
+            postRepository.getPostTable()
+                .keepCollectedFor(applicationScope, SHARING_STOP_TIMEOUT_MILLIS)
             profileRepository
             accountRepository
             // Reading themeChoice makes the repository load the preference file, which waits for
