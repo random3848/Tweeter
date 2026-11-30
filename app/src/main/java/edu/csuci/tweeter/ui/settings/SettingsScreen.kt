@@ -36,9 +36,15 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onLoggedOut: () -> Unit,
     modifier: Modifier = Modifier,
-    settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory)
+    settingsViewModel: SettingsViewModel = viewModel(
+        factory = SettingsViewModel.factory
+    ),
+    privacyViewModel: PrivacySettingsViewModel = viewModel(
+        factory = PrivacySettingsViewModel.factory
+    )
 ) {
     val status by settingsViewModel.status.collectAsStateWithLifecycle()
+    val privacy by privacyViewModel.uiState.collectAsStateWithLifecycle()
     val currentOnLoggedOut by rememberUpdatedState(onLoggedOut)
 
     LaunchedEffect(status) {
@@ -62,6 +68,16 @@ fun SettingsScreen(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
         ) {
+            // ADD THIS HERE:
+            PrivacySettingsContent(
+                state = privacy,
+                enabled = status == SettingsStatus.READY || status == SettingsStatus.FAILED,
+                onPrivateChange = privacyViewModel::setPrivate,
+                onRetry = privacyViewModel::retry,
+                onAccept = privacyViewModel::accept,
+                onDecline = privacyViewModel::decline
+            )
+
             Text(
                 text = stringResource(R.string.settings_account),
                 style = MaterialTheme.typography.labelLarge,
@@ -80,8 +96,8 @@ fun SettingsScreen(
             ) {
                 TextButton(
                     onClick = settingsViewModel::logOut,
-                    enabled = status == SettingsStatus.READY ||
-                        status == SettingsStatus.FAILED,
+                    enabled = !privacy.isChanging &&
+                        (status == SettingsStatus.READY || status == SettingsStatus.FAILED),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp, vertical = 4.dp)
