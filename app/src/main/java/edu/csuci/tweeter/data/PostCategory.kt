@@ -4,13 +4,9 @@ import androidx.annotation.StringRes
 import edu.csuci.tweeter.R
 
 /**
- * The nature categories posts can be filtered by, mapping iNaturalist groups:
- * - Birds: Aves
- * - Insects: Insecta
- * - Fish: Actinopterygii
- * - Plants: Plantae
- * - Fungi: Fungi
- * - Animals: Everything else in the animal kingdom (Mammals, Reptiles, Amphibians, etc.)
+ * The nature categories posts can be filtered by, mapping iNaturalist groups.
+ *
+ * @property labelRes The string resource for the category's label.
  */
 enum class PostCategory(@param:StringRes val labelRes: Int) {
     /** Birds (Aves). */
@@ -33,6 +29,7 @@ enum class PostCategory(@param:StringRes val labelRes: Int) {
 
     /** Infers the category of a post based on its [animalType]. */
     companion object {
+        /** Infers the category of a post based on its [animalType]. */
         fun inferFor(animalType: String): PostCategory {
             val lower = animalType.lowercase()
             return when {
