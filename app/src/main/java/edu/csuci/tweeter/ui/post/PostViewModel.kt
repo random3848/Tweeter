@@ -128,12 +128,22 @@ class PostViewModel(
         get() = photo.uri.takeIf { locationStatus == LocationStatus.AwaitingPermission }
 
     /**
-     * Makes the photo at [uri], chosen from the camera roll, the post's photo. Ignored while it
-     * uploads.
+     * Makes the photo at [uri], chosen from the camera roll, the post's photo, to be located
+     * afresh unless it already is. Ignored while it uploads.
      */
     fun choosePhoto(uri: String) {
         clearMessage()
-        photo.chooseFromCameraRoll(uri)
+        replacePhoto { photo.chooseFromCameraRoll(uri) }
+    }
+
+    // Runs [choose], and if it makes another photo the post's, forgets the location of the one it
+    // replaced, so that the new one is located instead of taking that one's.
+    private fun replacePhoto(choose: () -> Unit) {
+        val replacedUri = photo.uri
+        choose()
+        if (photo.uri != replacedUri) {
+            forgetLocation()
+        }
     }
 
     /** Clears the camera screen's message, as the user does something new there. */
@@ -161,29 +171,30 @@ class PostViewModel(
         }
 
         clearMessage()
-        captureStatus = CaptureStatus.CreatingFile
+        val request = CaptureStatus.CreatingFile()
+        captureStatus = request
         viewModelScope.launch {
             try {
-                captureFileCreated(cameraFileStore.create())
+                captureFileCreated(request, cameraFileStore.create())
             } catch (error: IOException) {
                 Log.e("PostViewModel", "Could not create camera photo file", error)
-                captureFileNotCreated()
+                captureFileNotCreated(request)
             }
         }
     }
 
-    // Hands [file] to the camera screen to take the picture into, or deletes it if the capture
-    // was cancelled meanwhile.
-    private fun captureFileCreated(file: CameraFile) {
-        if (captureStatus == CaptureStatus.CreatingFile) {
+    // Hands [file] to the camera screen to take the picture into, or deletes it if [request] was
+    // cancelled meanwhile.
+    private fun captureFileCreated(request: CaptureStatus.CreatingFile, file: CameraFile) {
+        if (captureStatus == request) {
             captureStatus = CaptureStatus.Capturing(file)
         } else {
             cameraFileStore.discard(file.path)
         }
     }
 
-    private fun captureFileNotCreated() {
-        if (captureStatus == CaptureStatus.CreatingFile) {
+    private fun captureFileNotCreated(request: CaptureStatus.CreatingFile) {
+        if (captureStatus == request) {
             failCapture()
         }
     }
@@ -194,9 +205,9 @@ class PostViewModel(
     }
 
     /**
-     * Makes [file], which the in-app camera saved a picture into, the post's photo. It's deleted
-     * instead while the photo uploads, and when it's not the file of the running capture, which
-     * was cancelled.
+     * Makes [file], which the in-app camera saved a picture into, the post's photo, to be
+     * located afresh. It's deleted instead while the photo uploads, and when it's not the file of
+     * the running capture, which was cancelled.
      */
     fun onPhotoCaptured(file: CameraFile) {
         if (captureStatus != CaptureStatus.Capturing(file)) {
@@ -205,7 +216,7 @@ class PostViewModel(
         }
 
         captureStatus = CaptureStatus.Idle
-        photo.chooseCameraPicture(file)
+        replacePhoto { photo.chooseCameraPicture(file) }
     }
 
     /**
@@ -244,9 +255,13 @@ class PostViewModel(
     // Leaves no photo chosen and forgets its location, so that the photo chosen next is located
     // afresh, even if it's the same one.
     private fun forgetPhoto() {
+        forgetLocation()
+        photo.clear()
+    }
+
+    private fun forgetLocation() {
         locateJob?.cancel()
         locationStatus = LocationStatus.AwaitingPermission
-        photo.clear()
     }
 
     override fun onCleared() {

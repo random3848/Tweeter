@@ -75,6 +75,10 @@ class PostViewModelTest {
     private val directory: File
         get() = File(temporaryFolder.root, "photos")
 
+    // Where a test puts the file of a capture it cancels, apart from [directory].
+    private val cancelledDirectory: File
+        get() = File(temporaryFolder.root, "cancelled")
+
     private val savedStateHandle = SavedStateHandle()
 
     private val postRepository = FakePostRepository(initialPosts = emptyList())
@@ -375,9 +379,11 @@ class PostViewModelTest {
     }
 
     @Test
-    fun requestPhotoCapture_afterCancelWhileFileIsCreated_takesPictureIntoOneFile() {
+    fun requestPhotoCapture_afterCancelWhileFileIsCreated_takesPictureIntoNewRequestsFile() {
         val ioDispatcher = StandardTestDispatcher(dispatcher.scheduler)
-        val viewModel = createViewModel(cameraFileStore = cameraFileStoreOn(ioDispatcher))
+        val viewModel = createViewModel(
+            cameraFileStore = cameraFileStoreWithFirstFileIn(ioDispatcher) { cancelledDirectory }
+        )
         viewModel.requestPhotoCapture()
         viewModel.cancelPhotoCapture()
 
@@ -385,6 +391,40 @@ class PostViewModelTest {
         ioDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(listOf(captureFileOf(viewModel).contentUri), contentUrisInDirectory())
+    }
+
+    @Test
+    fun requestPhotoCapture_cancelledRequestFailsAfterNewOneStarts_takesPictureIntoNewFile() {
+        val ioDispatcher = StandardTestDispatcher(dispatcher.scheduler)
+        val viewModel = createViewModel(
+            cameraFileStore = cameraFileStoreWithFirstFileIn(ioDispatcher) {
+                throw IOException("Disk full")
+            }
+        )
+        viewModel.requestPhotoCapture()
+        viewModel.cancelPhotoCapture()
+        viewModel.requestPhotoCapture()
+
+        ioDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(listOf(captureFileOf(viewModel).contentUri), contentUrisInDirectory())
+    }
+
+    @Test
+    fun requestPhotoCapture_cancelledRequestFailsAfterNewOneStarts_reportsNoFailure() {
+        val ioDispatcher = StandardTestDispatcher(dispatcher.scheduler)
+        val viewModel = createViewModel(
+            cameraFileStore = cameraFileStoreWithFirstFileIn(ioDispatcher) {
+                throw IOException("Disk full")
+            }
+        )
+        viewModel.requestPhotoCapture()
+        viewModel.cancelPhotoCapture()
+        viewModel.requestPhotoCapture()
+
+        ioDispatcher.scheduler.advanceUntilIdle()
+
+        assertNull(viewModel.cameraMessage)
     }
 
     @Test
@@ -460,13 +500,7 @@ class PostViewModelTest {
 
     @Test
     fun locatePhoto_documentWithGpsTags_findsTheirLocation() {
-        val viewModel = createViewModel(
-            photoLocator = PhotoLocator(
-                readExif = { EXIF_FIX },
-                currentDeviceFix = { null },
-                ioDispatcher = dispatcher
-            )
-        )
+        val viewModel = createViewModel(photoLocator = exifLocator())
         viewModel.choosePhoto(CAMERA_ROLL_URI)
 
         viewModel.locatePhoto()
@@ -559,6 +593,65 @@ class PostViewModelTest {
         viewModel.choosePhoto(OTHER_CAMERA_ROLL_URI)
 
         assertEquals(LocationStatus.AwaitingPermission, viewModel.locationStatus)
+    }
+
+    @Test
+    fun choosePhoto_replacingLocatedPhoto_awaitsPermissionForNewOne() {
+        val viewModel = createViewModel(photoLocator = exifLocator())
+        viewModel.choosePhoto(CAMERA_ROLL_URI)
+        viewModel.locationPermissionsRequested()
+        viewModel.locatePhoto()
+
+        viewModel.choosePhoto(OTHER_CAMERA_ROLL_URI)
+
+        assertEquals(OTHER_CAMERA_ROLL_URI, viewModel.photoToLocate)
+    }
+
+    @Test
+    fun choosePhoto_whileLocatingReplacedPhoto_stopsLooking() {
+        val device = SlowDevice()
+        val viewModel = createViewModel(photoLocator = device.photoLocator())
+        takeCameraPhoto(viewModel)
+        viewModel.locatePhoto()
+
+        viewModel.choosePhoto(CAMERA_ROLL_URI)
+
+        assertTrue(device.lookups.single().isCancelled)
+    }
+
+    @Test
+    fun choosePhoto_sameDocumentAgain_keepsItsLocation() {
+        val viewModel = createViewModel(photoLocator = exifLocator())
+        viewModel.choosePhoto(CAMERA_ROLL_URI)
+        viewModel.locationPermissionsRequested()
+        viewModel.locatePhoto()
+
+        viewModel.choosePhoto(CAMERA_ROLL_URI)
+
+        assertEquals(LocationStatus.Located(EXIF_FIX), viewModel.locationStatus)
+    }
+
+    @Test
+    fun choosePhoto_whileUploading_keepsLocation() {
+        val viewModel = createViewModel(photoRepository = SlowPhotoRepository())
+        viewModel.choosePhoto(CAMERA_ROLL_URI)
+        shareChosenPhoto(viewModel)
+
+        viewModel.choosePhoto(OTHER_CAMERA_ROLL_URI)
+
+        assertEquals(LocationStatus.Located(PICKED_FIX), viewModel.locationStatus)
+    }
+
+    @Test
+    fun onPhotoCaptured_replacingLocatedPhoto_awaitsPermissionForNewOne() {
+        val viewModel = createViewModel(photoLocator = exifLocator())
+        viewModel.choosePhoto(CAMERA_ROLL_URI)
+        viewModel.locationPermissionsRequested()
+        viewModel.locatePhoto()
+
+        val cameraUri = takeCameraPhoto(viewModel)
+
+        assertEquals(cameraUri, viewModel.photoToLocate)
     }
 
     @Test
@@ -777,6 +870,26 @@ class PostViewModelTest {
         scope = appScope,
         ioDispatcher = ioDispatcher,
         contentUriOf = ::contentUriOf
+    )
+
+    // Camera files created on [ioDispatcher], the first in [findFirstDirectory] and the rest in
+    // [directory], so that a test can tell the first request's file from a later one's.
+    private fun cameraFileStoreWithFirstFileIn(
+        ioDispatcher: CoroutineDispatcher,
+        findFirstDirectory: () -> File
+    ): CameraFileStore {
+        var createdCount = 0
+        return cameraFileStoreOn(ioDispatcher) {
+            createdCount++
+            if (createdCount == 1) findFirstDirectory() else directory
+        }
+    }
+
+    // Finds [EXIF_FIX] in every photo's GPS tags.
+    private fun exifLocator(): PhotoLocator<String> = PhotoLocator(
+        readExif = { EXIF_FIX },
+        currentDeviceFix = { null },
+        ioDispatcher = dispatcher
     )
 
     private fun postCount(): Int = runBlocking { postRepository.getPostTable().first().size }
