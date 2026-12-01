@@ -1,0 +1,221 @@
+package edu.csuci.tweeter.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import edu.csuci.tweeter.R
+import edu.csuci.tweeter.ui.navigation.BackTopBar
+import edu.csuci.tweeter.ui.profile.ProfileAvatar
+
+/**
+ * Incoming follow requests for the private account.
+ *
+ * @param onBack Returns to Settings.
+ * @param privacyViewModel The privacy ViewModel shared with Settings.
+ * @param modifier Applied to the whole screen.
+ */
+@Composable
+fun FollowRequestsScreen(
+    onBack: () -> Unit,
+    privacyViewModel: PrivacySettingsViewModel,
+    modifier: Modifier = Modifier
+) {
+    val state by privacyViewModel.uiState.collectAsStateWithLifecycle()
+    val currentOnBack by rememberUpdatedState(onBack)
+
+    // A public account no longer needs this page.
+    LaunchedEffect(state.isPrivate) {
+        if (state.isPrivate == false) {
+            currentOnBack()
+        }
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        BackTopBar(
+            title = stringResource(R.string.settings_follow_requests),
+            onBack = onBack
+        )
+
+        FollowRequestsContent(
+            state = state,
+            onRetry = privacyViewModel::retry,
+            onAccept = privacyViewModel::accept,
+            onDecline = privacyViewModel::decline,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun FollowRequestsContent(
+    state: PrivacySettingsState,
+    onRetry: () -> Unit,
+    onAccept: (String) -> Unit,
+    onDecline: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    when {
+        state.privacyFailed -> {
+            FollowRequestsMessage(
+                text = stringResource(R.string.settings_privacy_load_failed),
+                onRetry = onRetry,
+                modifier = modifier
+            )
+        }
+
+        state.isPrivate != true -> {
+            Box(modifier = modifier, contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        }
+
+        state.requestsFailed -> {
+            FollowRequestsMessage(
+                text = stringResource(R.string.settings_requests_failed),
+                onRetry = onRetry,
+                modifier = modifier
+            )
+        }
+
+        state.requestsLoading -> {
+            Box(modifier = modifier, contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        }
+
+        else -> {
+            Column(modifier = modifier) {
+                if (state.actionFailed) {
+                    Text(
+                        text = stringResource(R.string.settings_request_action_failed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(20.dp)
+                    )
+                }
+
+                if (state.requests.isEmpty()) {
+                    FollowRequestsMessage(
+                        text = stringResource(R.string.settings_no_requests),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentPadding = PaddingValues(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(
+                            items = state.requests,
+                            key = { profile -> profile.uid }
+                        ) { profile ->
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    ProfileAvatar(
+                                        profile = profile,
+                                        size = 40.dp,
+                                        initialsStyle = MaterialTheme.typography.titleMedium
+                                    )
+
+                                    Text(
+                                        text = profile.displayName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    TextButton(
+                                        onClick = { onAccept(profile.uid) },
+                                        enabled = !state.isChanging
+                                    ) {
+                                        Text(stringResource(R.string.settings_accept))
+                                    }
+
+                                    TextButton(
+                                        onClick = { onDecline(profile.uid) },
+                                        enabled = !state.isChanging
+                                    ) {
+                                        Text(stringResource(R.string.settings_decline))
+                                    }
+                                }
+
+                                HorizontalDivider()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FollowRequestsMessage(
+    text: String,
+    modifier: Modifier = Modifier,
+    onRetry: (() -> Unit)? = null
+) {
+    Box(
+        modifier = modifier.padding(20.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (onRetry != null) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                textAlign = TextAlign.Center
+            )
+
+            if (onRetry != null) {
+                TextButton(onClick = onRetry) {
+                    Text(stringResource(R.string.profile_follow_retry))
+                }
+            }
+        }
+    }
+}
