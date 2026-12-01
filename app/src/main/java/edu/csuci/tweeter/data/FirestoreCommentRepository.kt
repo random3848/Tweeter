@@ -72,6 +72,46 @@ class FirestoreCommentRepository(
         }
     }
 
+    override suspend fun deleteComment(postId: String, commentId: String) {
+        val post = firestore.collection(PostDocument.COLLECTION).document(postId)
+        val comment = commentsOf(postId).document(commentId)
+
+        try {
+            firestore.runTransaction<Unit> { transaction ->
+                val commentSnapshot = transaction.get(comment)
+
+                // Already deleted: leave the count unchanged.
+                if (!commentSnapshot.exists()) {
+                    return@runTransaction
+                }
+
+                val postSnapshot = transaction.get(post)
+                val count = postSnapshot.getLong(
+                    PostDocument.Field.COMMENT_COUNT.key
+                ) ?: 0L
+
+                if (!postSnapshot.exists() || count <= 0L) {
+                    throw CommentException(
+                        IllegalStateException(
+                            "The post must have an accurate comment count before deletion"
+                        )
+                    )
+                }
+
+                transaction.delete(comment)
+                transaction.update(
+                    post,
+                    mapOf(
+                        PostDocument.Field.COMMENT_COUNT.key to count - 1L,
+                        "lastDeletedCommentId" to commentId
+                    )
+                )
+            }.await()
+        } catch (error: FirebaseException) {
+            throw CommentException(error)
+        }
+    }
+
     private fun commentsOf(postId: String): CollectionReference =
         firestore.collection(PostDocument.COLLECTION).document(postId).collection(COMMENTS)
 

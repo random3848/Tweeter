@@ -17,6 +17,7 @@ import edu.csuci.tweeter.data.CommentException
 import edu.csuci.tweeter.data.CommentRepository
 import edu.csuci.tweeter.data.ProfileRepository
 import edu.csuci.tweeter.data.getLoggedInProfile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -83,6 +84,17 @@ class CommentsViewModel(
     var isSending by mutableStateOf(false)
         private set
 
+    /** The registered viewer's ID, or null for guests. */
+    val loggedInUid: StateFlow<String?> = accountRepository.loggedInUid
+
+    /** Comments whose deletion is still being saved. */
+    var deletingCommentIds by mutableStateOf<Set<String>>(emptySet())
+        private set
+
+    /** Whether the latest attempt to delete a comment failed. */
+    var deleteFailed by mutableStateOf(false)
+        private set
+
     /** Replaces the comment being typed with [text], cut to [Comment.MAX_LENGTH]. */
     fun changeDraft(text: String) {
         draft = text.take(Comment.MAX_LENGTH)
@@ -96,6 +108,35 @@ class CommentsViewModel(
         }
         isSending = true
         viewModelScope.launch { sendOrLogFailure(text) }
+    }
+
+    /** Deletes the viewer's own comment, unless its deletion is already running. */
+    fun deleteComment(commentId: String) {
+        val viewerUid = accountRepository.loggedInUid.value ?: return
+        val comment = uiState.value.comments.firstOrNull { it.id == commentId } ?: return
+
+        if (comment.authorUid != viewerUid || commentId in deletingCommentIds) {
+            return
+        }
+
+        deleteFailed = false
+        deletingCommentIds = deletingCommentIds + commentId
+
+        viewModelScope.launch {
+            try {
+                commentRepository.deleteComment(postId, commentId)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e(TAG, "Could not delete the comment", error)
+
+                if (accountRepository.loggedInUid.value == viewerUid) {
+                    deleteFailed = true
+                }
+            } finally {
+                deletingCommentIds = deletingCommentIds - commentId
+            }
+        }
     }
 
     // The post's comments, or null once they can't be read. Only the list shows the failure, so
