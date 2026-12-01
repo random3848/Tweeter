@@ -1,6 +1,8 @@
 package edu.csuci.tweeter.ui.settings
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
@@ -12,10 +14,10 @@ import kotlinx.serialization.Serializable
 object FollowRequestsRoute
 
 /**
- * Registers incoming requests, sharing Settings' privacy ViewModel.
+ * Registers incoming requests using Settings' shared ViewModels.
  *
  * @param onBack Returns to Settings.
- * @param settingsEntry Supplies the Settings entry that owns the shared ViewModel.
+ * @param settingsEntry Supplies the Settings entry that owns the shared ViewModels.
  */
 fun NavGraphBuilder.addFollowRequestsScreen(
     onBack: () -> Unit,
@@ -23,14 +25,23 @@ fun NavGraphBuilder.addFollowRequestsScreen(
 ) {
     opaqueComposable<FollowRequestsRoute> { backStackEntry ->
         val owner = remember(backStackEntry) { settingsEntry() }
+
         val privacyViewModel: PrivacySettingsViewModel = viewModel(
             viewModelStoreOwner = owner,
             factory = PrivacySettingsViewModel.factory
         )
 
+        val settingsViewModel: SettingsViewModel = viewModel(
+            viewModelStoreOwner = owner,
+            factory = SettingsViewModel.factory
+        )
+
+        val status by settingsViewModel.status.collectAsStateWithLifecycle()
+
         FollowRequestsScreen(
             onBack = onBack,
-            privacyViewModel = privacyViewModel
+            privacyViewModel = privacyViewModel,
+            enabled = status == SettingsStatus.READY || status == SettingsStatus.FAILED
         )
     }
 }

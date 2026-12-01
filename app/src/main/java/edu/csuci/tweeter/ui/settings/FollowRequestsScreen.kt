@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import edu.csuci.tweeter.R
+import edu.csuci.tweeter.data.UserProfile
 import edu.csuci.tweeter.ui.navigation.BackTopBar
 import edu.csuci.tweeter.ui.profile.ProfileAvatar
 
@@ -35,19 +36,21 @@ import edu.csuci.tweeter.ui.profile.ProfileAvatar
  * @param onBack Returns to Settings.
  * @param privacyViewModel The privacy ViewModel shared with Settings.
  * @param modifier Applied to the whole screen.
+ *  @param enabled Whether account actions are available.
  */
 @Composable
 fun FollowRequestsScreen(
     onBack: () -> Unit,
     privacyViewModel: PrivacySettingsViewModel,
+    enabled: Boolean,
     modifier: Modifier = Modifier
 ) {
     val state by privacyViewModel.uiState.collectAsStateWithLifecycle()
     val currentOnBack by rememberUpdatedState(onBack)
 
-    // A public account no longer needs this page.
-    LaunchedEffect(state.isPrivate) {
-        if (state.isPrivate == false) {
+    // Close when the owner logs out or the account becomes public.
+    LaunchedEffect(state.isLoggedIn, state.isPrivate) {
+        if (state.isLoggedIn == false || state.isPrivate == false) {
             currentOnBack()
         }
     }
@@ -60,6 +63,7 @@ fun FollowRequestsScreen(
 
         FollowRequestsContent(
             state = state,
+            enabled = enabled,
             onRetry = privacyViewModel::retry,
             onAccept = privacyViewModel::accept,
             onDecline = privacyViewModel::decline,
@@ -73,6 +77,7 @@ fun FollowRequestsScreen(
 @Composable
 private fun FollowRequestsContent(
     state: PrivacySettingsState,
+    enabled: Boolean,
     onRetry: () -> Unit,
     onAccept: (String) -> Unit,
     onDecline: (String) -> Unit,
@@ -80,118 +85,175 @@ private fun FollowRequestsContent(
 ) {
     when {
         state.privacyFailed -> {
-            FollowRequestsMessage(
+            FollowRequestsError(
                 text = stringResource(R.string.settings_privacy_load_failed),
                 onRetry = onRetry,
                 modifier = modifier
             )
         }
 
-        state.isPrivate != true -> {
-            Box(modifier = modifier, contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        }
+        state.isPrivate != true -> FollowRequestsLoading(modifier)
 
         state.requestsFailed -> {
-            FollowRequestsMessage(
+            FollowRequestsError(
                 text = stringResource(R.string.settings_requests_failed),
                 onRetry = onRetry,
                 modifier = modifier
             )
         }
 
-        state.requestsLoading -> {
-            Box(modifier = modifier, contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        }
+        state.requestsLoading -> FollowRequestsLoading(modifier)
 
         else -> {
-            Column(modifier = modifier) {
-                if (state.actionFailed) {
-                    Text(
-                        text = stringResource(R.string.settings_request_action_failed),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(20.dp)
-                    )
-                }
-
-                if (state.requests.isEmpty()) {
-                    FollowRequestsMessage(
-                        text = stringResource(R.string.settings_no_requests),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                    )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentPadding = PaddingValues(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(
-                            items = state.requests,
-                            key = { profile -> profile.uid }
-                        ) { profile ->
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    ProfileAvatar(
-                                        profile = profile,
-                                        size = 40.dp,
-                                        initialsStyle = MaterialTheme.typography.titleMedium
-                                    )
-
-                                    Text(
-                                        text = profile.displayName,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    TextButton(
-                                        onClick = { onAccept(profile.uid) },
-                                        enabled = !state.isChanging
-                                    ) {
-                                        Text(stringResource(R.string.settings_accept))
-                                    }
-
-                                    TextButton(
-                                        onClick = { onDecline(profile.uid) },
-                                        enabled = !state.isChanging
-                                    ) {
-                                        Text(stringResource(R.string.settings_decline))
-                                    }
-                                }
-
-                                HorizontalDivider()
-                            }
-                        }
-                    }
-                }
-            }
+            FollowRequestsBody(
+                state = state,
+                enabled = enabled,
+                onAccept = onAccept,
+                onDecline = onDecline,
+                modifier = modifier
+            )
         }
     }
 }
 
 @Composable
-private fun FollowRequestsMessage(
-    text: String,
-    modifier: Modifier = Modifier,
-    onRetry: (() -> Unit)? = null
+private fun FollowRequestsLoading(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator()
+    }
+}
+
+@Composable
+private fun FollowRequestsBody(
+    state: PrivacySettingsState,
+    enabled: Boolean,
+    onAccept: (String) -> Unit,
+    onDecline: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    Column(modifier = modifier) {
+        if (state.requestActionFailed) {
+            Text(
+                text = stringResource(R.string.settings_request_action_failed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(20.dp)
+            )
+        }
+
+        FollowRequestsList(
+            requests = state.requests,
+            enabled = enabled && !state.isChanging,
+            onAccept = onAccept,
+            onDecline = onDecline,
+            modifier = Modifier.fillMaxWidth().weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun FollowRequestsList(
+    requests: List<UserProfile>,
+    enabled: Boolean,
+    onAccept: (String) -> Unit,
+    onDecline: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (requests.isEmpty()) {
+        FollowRequestsEmpty(
+            text = stringResource(R.string.settings_no_requests),
+            modifier = modifier
+        )
+        return
+    }
+
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        items(items = requests, key = { it.uid }) { profile ->
+            FollowRequestRow(
+                profile = profile,
+                enabled = enabled,
+                onAccept = onAccept,
+                onDecline = onDecline
+            )
+        }
+    }
+}
+
+@Composable
+private fun FollowRequestRow(
+    profile: UserProfile,
+    enabled: Boolean,
+    onAccept: (String) -> Unit,
+    onDecline: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FollowRequesterProfile(profile)
+
+        FollowRequestActions(
+            requesterUid = profile.uid,
+            enabled = enabled,
+            onAccept = onAccept,
+            onDecline = onDecline
+        )
+
+        HorizontalDivider()
+    }
+}
+
+@Composable
+private fun FollowRequesterProfile(profile: UserProfile) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ProfileAvatar(
+            profile = profile,
+            size = 40.dp,
+            initialsStyle = MaterialTheme.typography.titleMedium
+        )
+
+        Text(
+            text = profile.displayName,
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun FollowRequestActions(
+    requesterUid: String,
+    enabled: Boolean,
+    onAccept: (String) -> Unit,
+    onDecline: (String) -> Unit
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(
+            onClick = { onAccept(requesterUid) },
+            enabled = enabled
+        ) {
+            Text(stringResource(R.string.settings_accept))
+        }
+
+        TextButton(
+            onClick = { onDecline(requesterUid) },
+            enabled = enabled
+        ) {
+            Text(stringResource(R.string.settings_decline))
+        }
+    }
+}
+
+@Composable
+private fun FollowRequestsError(text: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier.padding(20.dp),
         contentAlignment = Alignment.Center
@@ -203,19 +265,28 @@ private fun FollowRequestsMessage(
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (onRetry != null) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+                color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center
             )
 
-            if (onRetry != null) {
-                TextButton(onClick = onRetry) {
-                    Text(stringResource(R.string.profile_follow_retry))
-                }
+            TextButton(onClick = onRetry) {
+                Text(stringResource(R.string.profile_follow_retry))
             }
         }
+    }
+}
+
+@Composable
+private fun FollowRequestsEmpty(text: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.padding(20.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
     }
 }

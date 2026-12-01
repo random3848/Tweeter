@@ -91,7 +91,7 @@ internal fun PrivacySettingsContent(
                 }
             }
 
-            if (state.actionFailed) {
+            if (state.privacySaveFailed) {
                 Text(
                     text = stringResource(R.string.settings_privacy_save_failed),
                     color = MaterialTheme.colorScheme.error
@@ -111,7 +111,7 @@ internal fun PrivacySettingsContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(
-                        enabled = enabled && !state.isChanging && !state.privacyFailed,
+                        enabled = enabled && !state.isChanging,
                         role = Role.Button,
                         onClick = onOpenFollowRequests
                     )

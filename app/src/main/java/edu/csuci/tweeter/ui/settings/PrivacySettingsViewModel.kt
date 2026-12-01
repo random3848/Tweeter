@@ -27,20 +27,24 @@ import kotlinx.coroutines.launch
  *
  * @property isPrivate The confirmed setting, or null while loading.
  * @property requests The profiles of pending requesters.
- * @property isChanging Whether a write is running.
+ * @property isChanging Whether write is running.
  * @property requestsLoading Whether requests are loading.
  * @property privacyFailed Whether reading the privacy setting failed.
  * @property requestsFailed Whether reading requests failed.
- * @property actionFailed Whether saving or responding to a request failed.
+ * @property privacySaveFailed Whether saving account privacy failed.
+ * @property requestActionFailed Whether accepting or declining a request failed.
+ * @property isLoggedIn Whether an owner is logged in, or null before the account is checked.
  */
 data class PrivacySettingsState(
+    val isLoggedIn: Boolean? = null,
     val isPrivate: Boolean? = null,
     val requests: List<UserProfile> = emptyList(),
     val isChanging: Boolean = false,
     val requestsLoading: Boolean = true,
     val privacyFailed: Boolean = false,
     val requestsFailed: Boolean = false,
-    val actionFailed: Boolean = false
+    val privacySaveFailed: Boolean = false,
+    val requestActionFailed: Boolean = false
 )
 
 /**
@@ -60,6 +64,11 @@ class PrivacySettingsViewModel(
     private var ownerUid: String? = null
     private var changeJob: Job? = null
 
+    private enum class ChangeAction {
+        SAVE_PRIVACY,
+        RESPOND_TO_REQUEST
+    }
+
     /** The privacy setting, requests and operation status. */
     val uiState = _uiState.asStateFlow()
 
@@ -69,7 +78,9 @@ class PrivacySettingsViewModel(
                 .collectLatest { uid ->
                     changeJob?.cancel()
                     ownerUid = uid
-                    _uiState.value = PrivacySettingsState()
+                    _uiState.value = PrivacySettingsState(
+                        isLoggedIn = uid != null
+                    )
 
                     if (uid != null) {
                         observeOwner(uid)
@@ -89,7 +100,7 @@ class PrivacySettingsViewModel(
         val uid = ownerUid ?: return
 
         if (confirmed != isPrivate) {
-            change {
+            change(ChangeAction.SAVE_PRIVACY) {
                 privacyRepository.setPrivate(isPrivate)
 
                 if (ownerUid == uid) {
@@ -102,7 +113,7 @@ class PrivacySettingsViewModel(
     /** Accepts the selected pending requester. */
     fun accept(requesterUid: String) {
         if (uiState.value.requests.any { it.uid == requesterUid }) {
-            change {
+            change(ChangeAction.RESPOND_TO_REQUEST) {
                 privacyRepository.acceptRequest(requesterUid)
             }
         }
@@ -111,7 +122,7 @@ class PrivacySettingsViewModel(
     /** Declines the selected pending requester. */
     fun decline(requesterUid: String) {
         if (uiState.value.requests.any { it.uid == requesterUid }) {
-            change {
+            change(ChangeAction.RESPOND_TO_REQUEST) {
                 privacyRepository.declineRequest(requesterUid)
             }
         }
@@ -168,15 +179,29 @@ class PrivacySettingsViewModel(
         }
     }
 
-    private fun change(operation: suspend () -> Unit) {
+    private fun change(action: ChangeAction, operation: suspend () -> Unit) {
         val uid = ownerUid ?: return
 
         if (accountRepository.loggedInUid.value != uid || uiState.value.isChanging) {
             return
         }
 
-        _uiState.update {
-            it.copy(isChanging = true, actionFailed = false)
+        _uiState.update { state ->
+            when (action) {
+                ChangeAction.SAVE_PRIVACY -> {
+                    state.copy(
+                        isChanging = true,
+                        privacySaveFailed = false
+                    )
+                }
+
+                ChangeAction.RESPOND_TO_REQUEST -> {
+                    state.copy(
+                        isChanging = true,
+                        requestActionFailed = false
+                    )
+                }
+            }
         }
 
         changeJob = viewModelScope.launch {
@@ -185,10 +210,24 @@ class PrivacySettingsViewModel(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                Log.e("PrivacySettings", "Could not update privacy", error)
+                Log.e("PrivacySettings", "Could not complete $action", error)
 
                 if (ownerUid == uid) {
-                    _uiState.update { it.copy(actionFailed = true) }
+                    _uiState.update { state ->
+                        when (action) {
+                            ChangeAction.SAVE_PRIVACY -> {
+                                state.copy(
+                                    privacySaveFailed = true
+                                )
+                            }
+
+                            ChangeAction.RESPOND_TO_REQUEST -> {
+                                state.copy(
+                                    requestActionFailed = true
+                                )
+                            }
+                        }
+                    }
                 }
             } finally {
                 if (ownerUid == uid) {

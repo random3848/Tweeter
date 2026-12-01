@@ -332,11 +332,14 @@ private fun TweeterNavHost(
         )
 
         addFollowRequestsScreen(
-            onBack = { navController.navigateUp() },
+            onBack = {
+                navController.popBackStack<FollowRequestsRoute>(inclusive = true)
+            },
             settingsEntry = {
                 navController.getBackStackEntry(SettingsRoute)
             }
         )
+
         addLogInScreen(
             onBack = { navController.navigateUp() },
             onAuthenticated = { navController.popBackStack() }
