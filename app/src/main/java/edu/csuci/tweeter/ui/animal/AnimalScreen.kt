@@ -18,10 +18,11 @@ import edu.csuci.tweeter.ui.voting.PostVotes
 import edu.csuci.tweeter.ui.voting.VoteActions
 
 /**
- * The posts that name one animal, newest first, as Feed shows posts, under a top bar with the
- * animal's name. Search opens it. As in Feed, a heart under each post likes it and a bookmark saves
- * it, or each opens Log in for guests, who can't, its animal name control votes on its animal, and
- * the logged-in user's own posts have a delete button.
+ * An animal's page: what iNaturalist knows about it, such as a photo, its scientific name and a
+ * description, then the posts that name it, newest first, as Feed shows posts, under a top bar with
+ * the animal's name. Search opens it. As in Feed, a heart under each post likes it and a bookmark
+ * saves it, or each opens Log in for guests, who can't, its animal name control votes on its
+ * animal, and the logged-in user's own posts have a delete button.
  *
  * @param animal The animal's name, as posts name it.
  * @param onBack Returns to the screen it was opened from.
@@ -32,9 +33,10 @@ import edu.csuci.tweeter.ui.voting.VoteActions
  * @param onOpenVoting Opens the voting page of the post with the given ID.
  * @param modifier Applied to the whole screen.
  * @param viewModel Supplies the animal's posts.
+ * @param detailsViewModel Looks up what iNaturalist knows about the animal.
  */
 @Composable
-fun AnimalPostsScreen(
+fun AnimalScreen(
     animal: String,
     onBack: () -> Unit,
     onShowOnMap: () -> Unit,
@@ -45,9 +47,13 @@ fun AnimalPostsScreen(
     modifier: Modifier = Modifier,
     viewModel: AnimalPostsViewModel = viewModel(
         factory = AnimalPostsViewModel.createFactory(animal)
+    ),
+    detailsViewModel: AnimalDetailsViewModel = viewModel(
+        factory = AnimalDetailsViewModel.createFactory(animal)
     )
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val detailsUiState by detailsViewModel.uiState.collectAsStateWithLifecycle()
     val loggedInUid by viewModel.loggedInUid.collectAsStateWithLifecycle()
     val userVotes by viewModel.userVotes.collectAsStateWithLifecycle()
     // Takes the post's ID, so that it stays the same lambda as new tables arrive.
@@ -55,9 +61,9 @@ fun AnimalPostsScreen(
         viewModel.showOnMap(postId)
         onShowOnMap()
     }
-    val likePost = if (uiState.canLike) viewModel::toggleLike else { _: String -> onLogIn() }
+    val likePost = if (uiState.isLoggedIn) viewModel::toggleLike else { _: String -> onLogIn() }
     val bookmarkPost =
-        if (uiState.canLike) viewModel::toggleBookmark else { _: String -> onLogIn() }
+        if (uiState.isLoggedIn) viewModel::toggleBookmark else { _: String -> onLogIn() }
     Column(modifier = modifier.fillMaxSize()) {
         BackTopBar(title = animal, onBack = onBack)
         PostList(
@@ -85,7 +91,10 @@ fun AnimalPostsScreen(
                 bookmarkedPostIds = uiState.bookmarkedPostIds,
                 onBookmark = bookmarkPost
             ),
-            modifier = Modifier.weight(1f).fillMaxWidth()
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            header = {
+                AnimalDetailsHeader(uiState = detailsUiState, onRetry = detailsViewModel::retry)
+            }
         )
     }
 }

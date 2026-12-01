@@ -32,6 +32,7 @@ class PostTable private constructor(
     private val imageUris: Array<String>,
     private val captions: Array<String>,
     private val likeCounts: IntArray,
+    private val commentCounts: IntArray,
     private val timestampsMillis: LongArray,
     private val animalTypes: Array<String>,
     private val confidences: ByteArray,
@@ -68,6 +69,9 @@ class PostTable private constructor(
 
     /** The [Post.likeCount] of the post in [row]. */
     fun likeCount(row: Int): Int = likeCounts[row]
+
+    /** The [Post.commentCount] of the post in [row]. */
+    fun commentCount(row: Int): Int = commentCounts[row]
 
     /** The [Post.timestamp] of the post in [row], in milliseconds since the epoch. */
     fun timestampMillis(row: Int): Long = timestampsMillis[row]
@@ -182,6 +186,7 @@ class PostTable private constructor(
     private fun hasSameNumbers(other: PostTable): Boolean =
         haveSameRows(latitudes, other.latitudes) && haveSameRows(longitudes, other.longitudes) &&
             haveSameRows(likeCounts, other.likeCounts) &&
+            haveSameRows(commentCounts, other.commentCounts) &&
             haveSameRows(timestampsMillis, other.timestampsMillis) &&
             haveSameRows(confidences, other.confidences) &&
             haveSameRows(agreements, other.agreements) && haveSameRows(voteRounds, other.voteRounds)
@@ -219,6 +224,7 @@ class PostTable private constructor(
         private val imageUris = Array(capacity) { "" }
         private val captions = Array(capacity) { "" }
         private val likeCounts = IntArray(capacity)
+        private val commentCounts = IntArray(capacity)
         private val timestampsMillis = LongArray(capacity)
         private val animalTypes = Array(capacity) { "" }
         private val confidences = ByteArray(capacity)
@@ -255,6 +261,7 @@ class PostTable private constructor(
             imageUris = imageUris,
             captions = captions,
             likeCounts = likeCounts,
+            commentCounts = commentCounts,
             timestampsMillis = timestampsMillis,
             animalTypes = animalTypes,
             confidences = confidences,
@@ -278,6 +285,7 @@ class PostTable private constructor(
             latitudes[row] = post.latitude
             longitudes[row] = post.longitude
             likeCounts[row] = post.likeCount
+            commentCounts[row] = post.commentCount
             timestampsMillis[row] = post.timestamp.toEpochMilli()
             // Post keeps confidences from 1 to 5, which a Byte holds, and 0 means none.
             confidences[row] = post.confidence?.toByte() ?: NO_CONFIDENCE

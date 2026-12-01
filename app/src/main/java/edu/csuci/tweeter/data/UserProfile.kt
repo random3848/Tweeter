@@ -10,12 +10,14 @@ package edu.csuci.tweeter.data
  * @property displayName The name shown on the profile and on the user's new posts.
  * @property bio What the user wrote about themselves; may be empty.
  * @property photoUrl The profile photo's `https://` URL, or empty when the user has no photo.
+ * @property isPrivate Whether new followers need approval to see posts. Defaults to public.
  */
 data class UserProfile(
     val uid: String,
     val displayName: String,
     val bio: String,
-    val photoUrl: String
+    val photoUrl: String,
+    val isPrivate: Boolean = false
 ) {
     /** The profile picture: the initials of [displayName]. */
     val avatar: Avatar

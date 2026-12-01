@@ -29,7 +29,8 @@ import edu.csuci.tweeter.R
 /**
  * The post's animal field: the user types part of a name and chooses the animal from the
  * suggestions that drop down below it, or says they don't know what it is, which empties the field
- * so that the post asks others. Leaving the field empty asks them too.
+ * so that the post asks others. Leaving the field empty asks them too. When the animals can't be
+ * searched, the text under it says so.
  *
  * @param picker Holds what the user typed, the suggestions, the chosen animal, and whether they
  *     said they don't know it.
@@ -57,6 +58,7 @@ private fun AnimalSearchField(picker: AnimalPickerViewModel) {
     val showsSuggestions = isMenuOpen && picker.suggestions.isNotEmpty()
     val hint = when {
         picker.isUnknown -> R.string.post_animal_unknown_hint
+        picker.searchFailed -> R.string.post_animal_search_failed
         picker.isComplete -> R.string.post_animal_hint
         else -> R.string.post_animal_not_chosen
     }

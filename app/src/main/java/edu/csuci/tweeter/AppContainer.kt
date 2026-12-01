@@ -11,20 +11,22 @@ import edu.csuci.tweeter.data.AnimalRepository
 import edu.csuci.tweeter.data.BookmarkRepository
 import edu.csuci.tweeter.data.CameraFileStore
 import edu.csuci.tweeter.data.CommentRepository
-import edu.csuci.tweeter.data.FakeAnimalRepository
 import edu.csuci.tweeter.data.FirebaseAccountRepository
 import edu.csuci.tweeter.data.FirebasePhotoRepository
 import edu.csuci.tweeter.data.FirestoreBookmarkRepository
 import edu.csuci.tweeter.data.FirestoreCommentRepository
 import edu.csuci.tweeter.data.FirestoreFollowRepository
 import edu.csuci.tweeter.data.FirestoreLikeRepository
+import edu.csuci.tweeter.data.FirestorePostAccess
 import edu.csuci.tweeter.data.FirestorePostLookup
 import edu.csuci.tweeter.data.FirestorePostRepository
+import edu.csuci.tweeter.data.FirestorePrivacyRepository
 import edu.csuci.tweeter.data.FirestoreProfileRepository
 import edu.csuci.tweeter.data.FirestoreReportRepository
 import edu.csuci.tweeter.data.FirestoreVoteRepository
 import edu.csuci.tweeter.data.FollowRepository
 import edu.csuci.tweeter.data.GuestSignIn
+import edu.csuci.tweeter.data.INaturalistAnimalRepository
 import edu.csuci.tweeter.data.LikeRepository
 import edu.csuci.tweeter.data.NumberStore
 import edu.csuci.tweeter.data.PhotoRepository
@@ -32,10 +34,13 @@ import edu.csuci.tweeter.data.PostCountRarity
 import edu.csuci.tweeter.data.PostDeleter
 import edu.csuci.tweeter.data.PostLookup
 import edu.csuci.tweeter.data.PostRepository
+import edu.csuci.tweeter.data.PrivacyRepository
 import edu.csuci.tweeter.data.ProfileRepository
 import edu.csuci.tweeter.data.ProfileSaver
 import edu.csuci.tweeter.data.ReportRepository
 import edu.csuci.tweeter.data.SharedPreferencesNumberStore
+import edu.csuci.tweeter.data.SharedPreferencesThemeRepository
+import edu.csuci.tweeter.data.ThemeRepository
 import edu.csuci.tweeter.data.VoteRepository
 import edu.csuci.tweeter.location.DeviceLocationProvider
 import edu.csuci.tweeter.location.LastLocationStore
@@ -55,7 +60,6 @@ import edu.csuci.tweeter.notification.SystemPostNotifier
 import edu.csuci.tweeter.notification.schedulePostCheck
 import edu.csuci.tweeter.ui.map.startMapEngine
 import edu.csuci.tweeter.ui.navigation.ShowPostRequest
-import java.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -68,6 +72,9 @@ private const val SHARING_STOP_TIMEOUT_MILLIS = 5_000L
 
 // The shared preferences file of what the app remembers on the device between runs.
 private const val SAVED_NUMBERS_FILE = "saved_numbers"
+
+// Where iNaturalist's API is, which the app's animals come from.
+private const val INATURALIST_API_URL = "https://api.inaturalist.org"
 
 /**
  * The objects the whole app shares, created once by [TweeterApplication].
@@ -106,6 +113,14 @@ class AppContainer(private val context: Context) {
         GuestSignIn.to(FirebaseAuth.getInstance(), scope = applicationScope)
     }
 
+    private val postAccess: FirestorePostAccess by lazy {
+        FirestorePostAccess(
+            guestSignIn = guestSignIn,
+            auth = FirebaseAuth.getInstance(),
+            firestore = FirebaseFirestore.getInstance()
+        )
+    }
+
     /**
      * Every post in the app, stored in Firestore. Its post table is one listener shared by every
      * screen, parsed on [Dispatchers.Default].
@@ -114,6 +129,7 @@ class AppContainer(private val context: Context) {
         FirestorePostRepository(
             guestSignIn = guestSignIn,
             firestore = FirebaseFirestore.getInstance(),
+            access = postAccess,
             scope = applicationScope,
             dispatcher = Dispatchers.Default
         )
@@ -140,9 +156,20 @@ class AppContainer(private val context: Context) {
         )
     }
 
+    /** Reads and changes account privacy and pending follow requests. */
+    val privacyRepository: PrivacyRepository by lazy {
+        FirestorePrivacyRepository(
+            auth = FirebaseAuth.getInstance(),
+            firestore = FirebaseFirestore.getInstance()
+        )
+    }
+
     /** Every comment on posts, stored in Firestore. */
     val commentRepository: CommentRepository by lazy {
-        FirestoreCommentRepository(firestore = FirebaseFirestore.getInstance())
+        FirestoreCommentRepository(
+            firestore = FirebaseFirestore.getInstance(),
+            dispatcher = Dispatchers.Default
+        )
     }
 
     /** Reports of posts and users, stored in Firestore for the team to review. */
@@ -210,10 +237,26 @@ class AppContainer(private val context: Context) {
     }
 
     /**
-     * The animals a post can be tagged with: a fixed list in memory until the iNaturalist
-     * repository is built; that work replaces this.
+     * The user's theme choice, kept in SharedPreferences. The first screen needs it before its
+     * first frame, so [prepareFirstScreens] reads it on a background thread.
      */
-    val animalRepository: AnimalRepository = FakeAnimalRepository()
+    val themeRepository: ThemeRepository by lazy {
+        SharedPreferencesThemeRepository(
+            context.getSharedPreferences(
+                SharedPreferencesThemeRepository.PREFS_NAME,
+                Context.MODE_PRIVATE
+            )
+        )
+    }
+
+    /** The animals a post can be tagged with and what is known about them, from iNaturalist. */
+    val animalRepository: AnimalRepository by lazy {
+        INaturalistAnimalRepository(
+            baseUrl = INATURALIST_API_URL,
+            userAgent = HTTP_USER_AGENT,
+            ioDispatcher = Dispatchers.IO
+        )
+    }
 
     /**
      * Saves profiles and deletes the photos the saves leave unused, waiting for the server in
@@ -256,7 +299,7 @@ class AppContainer(private val context: Context) {
     // Where the device last was, which notifications of posts near the user measure from.
     private val lastLocationStore: LastLocationStore by lazy { LastLocationStore(savedNumbers) }
 
-    /** Live location fixes, each saved as where the device last was. */
+    /** Location fixes, each saved as where the device last was. */
     val deviceLocationProvider: DeviceLocationProvider by lazy {
         DeviceLocationProvider(context, lastLocationStore)
     }
@@ -271,16 +314,19 @@ class AppContainer(private val context: Context) {
 
     /** Whether the app has asked the user for permission to show notifications. */
     val notificationPermissionRecord: NotificationPermissionRecord by lazy {
-        NotificationPermissionRecord(savedNumbers, Clock.systemUTC())
+        NotificationPermissionRecord(savedNumbers)
     }
 
-    // Looks posts up on the server for the checks for posts to notify the user of.
-    private val postLookup: PostLookup by lazy {
+    /**
+     * Looks posts up on the server: for the checks for posts to notify the user of, and for Feed,
+     * to tell whether a post it was asked to show and can't find was deleted.
+     */
+    val postLookup: PostLookup by lazy {
         FirestorePostLookup(FirebaseFirestore.getInstance(), dispatcher = Dispatchers.Default)
     }
 
     // Checks for rare animals posted near the logged-in user, judging rarity by the app's own
-    // posts until the iNaturalist repository is built; that work replaces PostCountRarity here.
+    // posts.
     private val rareAnimalCheck: RareAnimalCheck by lazy {
         RareAnimalCheck(
             accountRepository = accountRepository,
@@ -297,11 +343,15 @@ class AppContainer(private val context: Context) {
     private fun notifiedPostStoresOf(checkName: String): (uid: String) -> NotifiedPostStore =
         { uid -> NotifiedPostStore(savedNumbers, checkName, uid) }
 
-    // Checks for recent posts by others that became popular.
+    // Checks for recent posts by others that became popular. It keeps the time it last ran for
+    // each user of the device under its name followed by theirs.
     private val popularPostCheck: PopularPostCheck by lazy {
         PopularPostCheck(
             accountRepository = accountRepository,
             notifier = postNotifier,
+            lastCheckStores = { uid ->
+                LastCheckStore(savedNumbers, checkName = "${PopularPostCheckWorker.NAME}.$uid")
+            },
             notifiedPostStores = notifiedPostStoresOf(PopularPostCheckWorker.NAME),
             postLookup = postLookup,
             selector = PopularPostSelector()
@@ -339,16 +389,20 @@ class AppContainer(private val context: Context) {
 
     /**
      * Gets ready, on background threads, what the first screens use: the repositories they read,
-     * and the map engine, so that opening Map doesn't load it on the main thread. Their first use
-     * loads classes, settings and native libraries. Started from `MainActivity.onCreate`, that
-     * work runs on other cores while the activity starts, instead of on the main thread while the
-     * first frames wait; a process WorkManager starts for a check, which shows nothing, skips it.
+     * the saved theme, and the map engine, so that opening Map doesn't load it on the main thread.
+     * Their first use loads classes, settings and native libraries. Started from
+     * `MainActivity.onCreate`, that work runs on other cores while the activity starts, instead of
+     * on the main thread while the first frames wait; a process WorkManager starts for a check,
+     * which shows nothing, skips it.
      */
     fun prepareFirstScreens() {
         applicationScope.launch {
             postRepository
             profileRepository
             accountRepository
+            // Reading themeChoice makes the repository load the preference file, which waits for
+            // the disk, here instead of the main thread.
+            themeRepository.themeChoice
         }
         applicationScope.launch { startMapEngine() }
     }

@@ -1,5 +1,6 @@
 package edu.csuci.tweeter.ui.profile
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -7,8 +8,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -16,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -45,6 +50,7 @@ internal fun ProfileContent(
     rows: IntArray,
     modifier: Modifier = Modifier,
     onDeletePost: ((String) -> Unit)? = null,
+    postsArePrivate: Boolean = false,
     actions: @Composable () -> Unit
 ) {
     LazyColumn(
@@ -55,7 +61,7 @@ internal fun ProfileContent(
         item {
             ProfileHeader(
                 profile = profile,
-                postCount = rows.size,
+                postCount = if (postsArePrivate) null else rows.size,
                 modifier = Modifier.padding(horizontal = 16.dp),
                 actions = actions
             )
@@ -63,7 +69,11 @@ internal fun ProfileContent(
         item {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
-        if (rows.isEmpty()) {
+        if (postsArePrivate) {
+            item {
+                PrivateProfileMessage()
+            }
+        } else if (rows.isEmpty()) {
             item {
                 NoPostsMessage(modifier = Modifier.padding(16.dp))
             }
@@ -86,7 +96,7 @@ internal fun ProfileContent(
 @Composable
 private fun ProfileHeader(
     profile: UserProfile,
-    postCount: Int,
+    postCount: Int?,
     modifier: Modifier = Modifier,
     actions: @Composable () -> Unit
 ) {
@@ -108,15 +118,17 @@ private fun ProfileHeader(
                     text = profile.displayName,
                     style = MaterialTheme.typography.titleMedium
                 )
-                Text(
-                    text = pluralStringResource(
-                        R.plurals.profile_post_count,
-                        postCount,
-                        postCount
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (postCount != null) {
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.profile_post_count,
+                            postCount,
+                            postCount
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     ProfileFollowerCount(userUid = profile.uid)
                     ProfileFollowingCount(userUid = profile.uid)
@@ -241,5 +253,43 @@ private fun ProfileFollowingCount(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+@Composable
+private fun PrivateProfileMessage() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_profile_private),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .size(64.dp)
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outline,
+                    shape = CircleShape
+                )
+                .padding(16.dp)
+        )
+
+        Text(
+            text = stringResource(R.string.profile_private_title),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center
+        )
+
+        Text(
+            text = stringResource(R.string.profile_private_message),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
     }
 }

@@ -15,11 +15,12 @@ Layout:
   repositories screens use through interfaces (`PostRepository`, `ProfileRepository`,
   `AccountRepository`, `PhotoRepository`, `AnimalRepository`, `LikeRepository`,
   `VoteRepository`, `BookmarkRepository`). `AppContainer` (owned by `TweeterApplication`) creates
-  one Firebase implementation of each, except `AnimalRepository`, which is the in-memory
-  `FakeAnimalRepository` until the iNaturalist one is built. A user's likes are documents under
-  `users/{uid}/likes`, saved in one batch with the post's `likeCount`, which the rules check
-  against each other. Votes on what animal a post shows work the same way: one per user under
-  `users/{uid}/votes`, saved with the post's `voteCounts` (see
+  one Firebase implementation of each, except `AnimalRepository`, which is
+  `INaturalistAnimalRepository`: it asks iNaturalist's API for animals by their common names,
+  which is what posts store (`animalType`), and for what an animal's page shows (`Animal`). A
+  user's likes are documents under `users/{uid}/likes`, saved in one batch with the post's
+  `likeCount`, which the rules check against each other. Votes on what animal a post shows work
+  the same way: one per user under `users/{uid}/votes`, saved with the post's `voteCounts` (see
   `docs/animal-identification/README.md`). The posts a user saved are empty documents under
   `users/{uid}/bookmarks`, which only they can read. Whether the user liked or saved a post
   depends on who is looking, so screens hold those posts' IDs as sets, not `PostTable` columns.
@@ -33,7 +34,9 @@ Layout:
 - `app/src/main/java/edu/csuci/tweeter/location/`: finding where a photo was taken
   (`PhotoLocator`, from its EXIF tags or the device) and removing its location tags before upload
   (`LocationTagRemover`). `DeviceLocationProvider` (one in `AppContainer`) saves each fix it gets
-  in `LastLocationStore` as where the device last was.
+  in `LastLocationStore` as where the device last was, as its functions' names say:
+  `getAndSaveCurrentFix` (a fresh GPS fix, for photos and the location picker) and
+  `saveRoughLocation` (a recent or low-power location, for notifications).
 - `app/src/main/java/edu/csuci/tweeter/notification/`: notifications about posts, with no server.
   WorkManager runs each kind of check (a `PostCheck`) every so often, also while the app is
   closed, through its own `PostCheckWorker` subclass. A check looks posts up with `PostLookup` (in
@@ -44,16 +47,21 @@ Layout:
   Each check remembers the posts it notified each user of in a `NotifiedPostStore`. Checks go by
   the server's times, never the device's, whose clock may be wrong. `RareAnimalCheck` (every 15
   minutes) looks at the posts the server received since the time in its `LastCheckStore`, less a
-  short settle window, skips those it notified of, and chooses with `NearbyRareAnimalSelector`
-  (with `AnimalRarity` in `data/`). `PopularPostCheck` (hourly) looks at every post received
-  within days of the server's newest, since posts become popular after they are shared, chooses
-  with `PopularPostSelector`, and forgets the posts it notified of once they are too old to choose
-  again. Tapping a notification opens the post in Feed through `AppContainer.showInFeedRequest`.
+  short settle window, skips those it notified of before it counts any animal's posts, and chooses
+  with `NearbyRareAnimalSelector` (with `AnimalRarity` in `data/`). `PopularPostCheck` (hourly)
+  reads every post with as many likes as `PopularPostSelector` calls popular, however old (the
+  like count's single-field index serves that; the repo deploys no composite indexes), since
+  posts become popular after they are shared. The selector then chooses on the device among those
+  received within days of the server's newest, and the check forgets the posts it notified of
+  once they are too old to choose again. A first check, for a user or after they turn the channel
+  or notifications back on, notifies of nothing: like `RareAnimalCheck`'s, it counts what is there
+  already as notified of, and keeps when it ran for each user in a `LastCheckStore`. Tapping a
+  notification opens the post in Feed through `AppContainer.showInFeedRequest`.
   A new kind adds a channel, a check with its own name, and a worker that `PostCheckWorkerFactory`
   creates and `AppContainer.schedulePostChecks()` schedules. Feed asks a logged-in user once for
-  permission to notify them (`ui/notification/`), for every kind. The `saved_numbers` file these
-  remember things in is left out of backups (`res/xml/`), since a restore doesn't bring back the
-  permission.
+  permission to notify them (`ui/notification/`), for every kind, and saves roughly where the
+  device is each time it opens. The `saved_numbers` file these remember things in is left out of
+  backups (`res/xml/`), since a restore doesn't bring back the permission.
 - `app/src/main/java/edu/csuci/tweeter/ui/camera/`: the photo the post and profile screens let the
   user choose, `ChosenPhoto`, and taking it with the camera app: `CameraCapture`, held by the
   screen's ViewModel, which exposes it as `CameraControls`, and `CameraOpener`, which the screen
@@ -62,8 +70,9 @@ Layout:
 - `app/src/main/java/edu/csuci/tweeter/ui/theme/`: colors, Manrope typography and the Material 3
   theme, taken from the designs. Screens use `MaterialTheme.colorScheme` and
   `MaterialTheme.typography` instead of hard-coded colors and text sizes.
-- `app/src/test/`: JVM unit tests, in the same packages as the code they test. There are no
-  instrumented tests (`app/src/androidTest`) yet.
+- `app/src/test/`: JVM unit tests, in the same packages as the code they test.
+  `app/src/androidTest/` holds the instrumented tests: so far, learning tests of iNaturalist's API,
+  which need the network.
 - `app/google-services.json`: the Firebase config the build needs, committed even though
   `.gitignore` lists it. `firestore.rules` and `storage.rules`: the Firebase security rules.
 - `ktlint-rules/`: this repo's ktlint rules (see Lint below). Not part of the app.
