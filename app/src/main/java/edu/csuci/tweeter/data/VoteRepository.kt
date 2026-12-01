@@ -18,20 +18,22 @@ interface VoteRepository {
     fun getVotes(): Flow<Map<String, AnimalVote>>
 
     /**
-     * The [Post.voteCounts] of the post with [postId], as they change; none once it's deleted. For
-     * a screen that shows one post's votes, since a [PostTable] keeps only what they mean.
+     * The votes on the post with [postId], as they change, or null once it's deleted or can't be
+     * read. For a screen that shows one post's votes, since a [PostTable] keeps only what they
+     * mean.
      */
-    fun getVoteCounts(postId: String): Flow<Map<String, Int>>
+    fun getVoteTally(postId: String): Flow<VoteTally?>
 
     /**
-     * Saves [change] to the logged-in user's vote, and moves the vote between the post's counts
-     * as [voteCountsAfter] does.
+     * Makes the logged-in user's vote what [request] asks, moving it between the post's counts as
+     * [voteCountsAfter] does. The vote it replaces is the saved one ([VoteRequest.changeFrom]), not
+     * the one a screen showed, which can be older. Does nothing if the vote already is.
      *
-     * @throws VoteException If the change can't be saved, such as when nobody is logged in, the
-     *     user shared the post, or it would add an animal to counts that already hold
-     *     [MAX_VOTED_ANIMALS] of them.
+     * @throws VoteException If the vote can't be saved, such as when nobody is logged in, the
+     *     user shared the post, the post was reclassified since the request was made, or the vote
+     *     would add an animal to counts that already hold [MAX_VOTED_ANIMALS] of them.
      */
-    suspend fun changeVote(change: VoteChange)
+    suspend fun vote(request: VoteRequest)
 
     /**
      * Has the logged-in user's post with [postId] name [animal] instead, which takes away its votes

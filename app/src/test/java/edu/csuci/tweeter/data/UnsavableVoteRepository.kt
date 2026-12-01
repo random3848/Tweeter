@@ -9,7 +9,7 @@ class UnsavableVoteRepository : VoteRepository by FakeVoteRepository() {
     var attemptCount = 0
         private set
 
-    override suspend fun changeVote(change: VoteChange) {
+    override suspend fun vote(request: VoteRequest) {
         refuse()
     }
 

@@ -96,11 +96,14 @@ fun VotingScreen(
                 PostVotesList(
                     uiState = uiState,
                     onOpenAnimal = onOpenAnimal,
-                    actions = votingActionsFor(
-                        voter = uiState.voter,
-                        toggleVote = viewModel::toggleVote,
-                        openSuggestions = { isSuggesting = true },
-                        onLogIn = onLogIn
+                    actions = uiState.voter.pick<VotingActions?>(
+                        forGuest = VotingActions(onVote = { onLogIn() }, onSuggest = onLogIn),
+                        // The poster gets no controls.
+                        forPoster = null,
+                        forUser = VotingActions(
+                            onVote = viewModel::toggleVote,
+                            onSuggest = { isSuggesting = true }
+                        )
                     ),
                     modifier = bodyModifier
                 )
@@ -126,19 +129,6 @@ fun VotingScreen(
  * @property onSuggest The button that suggests an animal for a post that shows none.
  */
 private class VotingActions(val onVote: (String) -> Unit, val onSuggest: () -> Unit)
-
-// What [voter]'s controls do: vote for a share's animal and open the dialog that suggests one,
-// open Log in for a guest, or nothing for the poster, who gets no controls.
-private fun votingActionsFor(
-    voter: Voter,
-    toggleVote: (String) -> Unit,
-    openSuggestions: () -> Unit,
-    onLogIn: () -> Unit
-): VotingActions? = when (voter) {
-    Voter.GUEST -> VotingActions(onVote = { onLogIn() }, onSuggest = onLogIn)
-    Voter.POSTER -> null
-    Voter.USER -> VotingActions(onVote = toggleVote, onSuggest = openSuggestions)
-}
 
 // The post's photo, then its shares, and while it shows no animal, the question above them, what
 // to say when there are none, and the button that suggests one under them.

@@ -97,19 +97,17 @@ internal fun AnimalVoteControl(
             modifier = Modifier.height(24.dp),
             color = MaterialTheme.colorScheme.outlineVariant
         )
-        when (voter) {
-            Voter.GUEST -> {
+        val arrows = voter.pick<@Composable () -> Unit>(
+            forGuest = {
                 VoteArrows(
                     isAgreeing = false,
                     isDisagreeing = false,
                     onAgree = onLogIn.takeIf { identification.hasShownAnimal },
                     onDisagree = onLogIn
                 )
-            }
-
-            Voter.POSTER -> ReclassifyArrow(postId, posterAnimal, actions.onReclassify)
-
-            Voter.USER -> {
+            },
+            forPoster = { ReclassifyArrow(postId, posterAnimal, actions.onReclassify) },
+            forUser = {
                 UserVoteArrows(
                     ballot = PostBallot(postId, round, userVote),
                     shownAnimal = shownAnimal,
@@ -117,7 +115,8 @@ internal fun AnimalVoteControl(
                     onToggleVote = actions.onToggleVote
                 )
             }
-        }
+        )
+        arrows()
     }
 }
 

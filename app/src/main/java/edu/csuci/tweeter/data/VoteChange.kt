@@ -9,8 +9,8 @@ const val MAX_VOTED_ANIMALS = 50
 
 /**
  * A change to the logged-in user's vote on what animal one post shows, which moves the vote
- * between the post's [Post.voteCounts] ([voteCountsAfter]). The voting screens make them from the
- * user's [PostBallot].
+ * between the post's [Post.voteCounts] ([voteCountsAfter]). [VoteRequest.changeFrom] makes them
+ * from what the user asks and the vote they have saved.
  *
  * @property postId The post voted on.
  * @property round The post's current [Post.voteRound], which the new vote is cast in.

@@ -257,7 +257,7 @@ private fun PostItems(
                 )
             }
             PostCaption(caption = posts.caption(row))
-            ConfidenceRating(confidence = posts.confidence(row))
+            ConfidenceRating(confidence = posts.shownConfidence(row))
             if (showsComments) {
                 PostComments(postId = postId, onLogIn = onLogIn)
             }

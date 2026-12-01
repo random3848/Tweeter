@@ -7,6 +7,7 @@ import edu.csuci.tweeter.data.FakeVoteRepository
 import edu.csuci.tweeter.data.PostBallot
 import edu.csuci.tweeter.data.SlowVoteRepository
 import edu.csuci.tweeter.data.UnsavableVoteRepository
+import edu.csuci.tweeter.data.VoteTally
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -48,6 +49,15 @@ class PostVoterTest {
         PostVoter(votes).toggleVote(ballotOf(POST_ID, userVote = RACCOON), POSSUM)
 
         assertEquals(mapOf(POST_ID to AnimalVote(POSSUM, ROUND)), votes.getVotes().first())
+    }
+
+    @Test
+    fun toggleVote_ballotNotYetShowingSavedVote_movesSavedVote() = runTest {
+        val votes = votesWithUsersVoteFor(RACCOON)
+
+        PostVoter(votes).toggleVote(ballotOf(POST_ID, userVote = null), POSSUM)
+
+        assertEquals(mapOf(POSSUM to 1), votes.getVoteTally(POST_ID).first()?.voteCounts)
     }
 
     @Test
@@ -140,7 +150,7 @@ class PostVoterTest {
     // The votes when the user's vote on the post, the only one on it, names [animal].
     private fun votesWithUsersVoteFor(animal: String) = FakeVoteRepository(
         initialVotes = mapOf(POST_ID to AnimalVote(animal, ROUND)),
-        initialVoteCounts = mapOf(POST_ID to mapOf(animal to 1))
+        initialTallies = mapOf(POST_ID to VoteTally(RACCOON, ROUND, mapOf(animal to 1)))
     )
 
     // Starts voting on the post, which waits for the slow repository until the test finishes it.

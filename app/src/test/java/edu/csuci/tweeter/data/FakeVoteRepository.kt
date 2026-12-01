@@ -9,17 +9,19 @@ import kotlinx.coroutines.flow.update
 
 /**
  * A [VoteRepository] for tests, holding the logged-in user's votes in memory, starting with
- * [initialVotes], and each post's vote counts, starting with [initialVoteCounts], which the
- * user's vote changes move between as Firestore would ([voteCountsAfter]), refusing an animal
- * past the cap. It leaves posts alone, which the post repository holds, and records each
- * reclassification in [reclassifiedAnimals] instead.
+ * [initialVotes], and the votes on each post, starting with [initialTallies]. A vote is worked out
+ * from the saved one and moves between the post's counts as Firestore's would
+ * ([VoteRequest.changeFrom], [voteCountsAfter]), refusing an animal past the cap. A post with no
+ * tally here counts as unreadable ([getVoteTally] is null); a vote on it is taken to be in the
+ * request's round, and changes only the user's votes. Each reclassification is also recorded in
+ * [reclassifiedAnimals], since the post repository holds the posts.
  */
 class FakeVoteRepository(
     initialVotes: Map<String, AnimalVote> = emptyMap(),
-    initialVoteCounts: Map<String, Map<String, Int>> = emptyMap()
+    initialTallies: Map<String, VoteTally> = emptyMap()
 ) : VoteRepository {
     private val votes = MutableStateFlow(initialVotes)
-    private val voteCounts = MutableStateFlow(initialVoteCounts)
+    private val tallies = MutableStateFlow(initialTallies)
     private val _reclassifiedAnimals = MutableStateFlow(emptyMap<String, String>())
 
     /** The animal each reclassified post now names, by the post's ID. */
@@ -27,19 +29,25 @@ class FakeVoteRepository(
 
     override fun getVotes(): Flow<Map<String, AnimalVote>> = votes
 
-    override fun getVoteCounts(postId: String): Flow<Map<String, Int>> =
-        voteCounts.map { counts -> counts[postId].orEmpty() }
+    override fun getVoteTally(postId: String): Flow<VoteTally?> =
+        tallies.map { postTallies -> postTallies[postId] }
 
-    override suspend fun changeVote(change: VoteChange) {
-        val postCounts = voteCounts.value[change.postId].orEmpty()
-        val countsAfter = voteCountsAfter(change, postCounts)
+    override suspend fun vote(request: VoteRequest) {
+        val tally = tallies.value[request.postId]
+        val postRound = tally?.round ?: request.round
+        val change = request.changeFrom(votes.value[request.postId], postRound) ?: return
+        val countsAfter = voteCountsAfter(change, tally?.voteCounts.orEmpty())
         votes.update { current -> current.withVoteOf(change) }
-        voteCounts.update { counts -> counts + (change.postId to countsAfter) }
+        if (tally != null) {
+            tallies.update { it + (request.postId to tally.copy(voteCounts = countsAfter)) }
+        }
     }
 
     override suspend fun reclassify(postId: String, animal: String) {
         _reclassifiedAnimals.update { it + (postId to animal) }
-        voteCounts.update { it - postId }
+        val tally = tallies.value[postId] ?: return
+        val reclassified = VoteTally(animal, tally.round + 1, voteCounts = emptyMap())
+        tallies.update { it + (postId to reclassified) }
     }
 
     private fun Map<String, AnimalVote>.withVoteOf(change: VoteChange): Map<String, AnimalVote> {

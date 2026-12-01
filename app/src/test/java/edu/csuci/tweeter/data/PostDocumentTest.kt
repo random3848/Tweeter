@@ -166,6 +166,27 @@ class PostDocumentTest {
     }
 
     @Test
+    fun voteTallyOf_fieldsOfPostWithVotes_readsItsAnimalRoundAndCounts() {
+        val postWithVotes = post.copy(
+            animalType = RACCOON,
+            voteCounts = mapOf(POSSUM to 2),
+            voteRound = VOTE_ROUND
+        )
+        val fields = storedFieldsOf(postWithVotes)
+
+        val tally = PostDocument.voteTallyOf(Field.entries.readFrom(fields))
+
+        assertEquals(VoteTally(RACCOON, VOTE_ROUND, mapOf(POSSUM to 2)), tally)
+    }
+
+    @Test
+    fun voteTallyOf_noAnimalOrVotes_readsBlankAnimalAndFirstRound() {
+        val tally = PostDocument.voteTallyOf(Field.entries.readFrom(emptyMap()))
+
+        assertEquals(VoteTally(posterAnimal = "", round = 0, voteCounts = emptyMap()), tally)
+    }
+
+    @Test
     fun reclassifiedFields_namesAnimalAndClearsVotes() {
         val fields = PostDocument.reclassifiedFields(POSSUM)
 

@@ -72,7 +72,8 @@ internal fun AnimalVoteDialog(
     )
 }
 
-// The search field and the animals that match it, with the note for a poster above them.
+// The search field, with a note under it when the search failed, and the animals that match it,
+// with the note for a poster above them.
 @Composable
 private fun AnimalSearch(
     @StringRes posterNote: Int?,
@@ -91,6 +92,12 @@ private fun AnimalSearch(
             value = picker.query,
             onValueChange = picker::updateQuery,
             label = { Text(stringResource(R.string.animal_vote_dialog_search)) },
+            // Without a note, a failed search would look like one that matched nothing.
+            supportingText = if (picker.searchFailed) {
+                { Text(stringResource(R.string.post_animal_search_failed)) }
+            } else {
+                null
+            },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )

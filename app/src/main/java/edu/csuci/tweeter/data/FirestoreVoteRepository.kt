@@ -21,16 +21,17 @@ import kotlinx.coroutines.tasks.await
 /**
  * A [VoteRepository] that stores votes in Cloud Firestore, as the documents
  * `users/{uid}/votes/{postId}` that [VoteDocument] describes. A vote and the post's
- * [Post.voteCounts] change together, in one transaction that reads the counts first
- * ([voteCountsAfter]), so that an animal whose last vote goes is taken out of them. The Firestore
- * rules refuse counts that change otherwise than by the user's vote, so the two always agree.
- * Reclassifying a post clears its counts and starts its next [Post.voteRound], which leaves the
- * votes of earlier rounds uncounted where they are, since only their voters may delete them.
+ * [Post.voteCounts] change together, in one transaction that first reads the post and the saved
+ * vote ([VoteRequest.changeFrom], [voteCountsAfter]), so that the vote replaced is the saved one
+ * and an animal whose last vote goes is taken out of the counts. The Firestore rules refuse counts
+ * that change otherwise than by the user's vote, so the two always agree. Reclassifying a post
+ * clears its counts and starts its next [Post.voteRound], which leaves the votes of earlier rounds
+ * uncounted where they are, since only their voters may delete them.
  *
  * The user's votes come from one listener on their votes, set up again whenever someone else logs
  * in, and again with [retryWithBackoff] when it fails, as for [FirestoreLikeRepository]'s likes.
- * A post's counts come from a listener on the post, which signs a guest in first if nobody is
- * signed in.
+ * A post's votes come from a listener on the post, which signs a guest in first if nobody is
+ * signed in, and ends once the rules refuse to read the post, as they do once it's deleted.
  *
  * @param accountRepository Who is logged in, whose votes these are.
  * @param guestSignIn Signs a guest in if nobody is signed in, before a listener is set up.
@@ -50,18 +51,19 @@ class FirestoreVoteRepository(
             if (uid == null) flowOf(emptyMap()) else votesOf(uid)
         }
 
-    override fun getVoteCounts(postId: String): Flow<Map<String, Int>> =
+    override fun getVoteTally(postId: String): Flow<VoteTally?> =
         posts.document(postId).signedInSnapshots(guestSignIn, dispatcher)
-            .retryWithBackoff(TAG, resetsBackoff = DocumentSnapshot::isFromServer)
-            .map { post -> PostDocument.voteCountsOf(post.get(voteCountsPath)) }
+            .endingWithNullWhenDenied()
+            .retryWithBackoff(TAG, resetsBackoff = { post -> post == null || post.isFromServer })
+            .map { post -> post?.toVoteTally() }
             .flowOn(dispatcher)
 
-    override suspend fun changeVote(change: VoteChange) {
+    override suspend fun vote(request: VoteRequest) {
         val uid = accountRepository.loggedInUid.value ?:
             throw VoteException(IllegalStateException("Nobody is logged in"))
-        val vote = votesCollectionOf(uid).document(change.postId)
-        val post = posts.document(change.postId)
-        commitTransaction { writeVoteChange(vote, post, change) }
+        val vote = votesCollectionOf(uid).document(request.postId)
+        val post = posts.document(request.postId)
+        commitTransaction { writeVote(vote, post, request) }
     }
 
     override suspend fun reclassify(postId: String, animal: String) {
@@ -96,6 +98,13 @@ class FirestoreVoteRepository(
         }
     }
 
+    // The vote saved in [document], or null if there's none.
+    private fun savedVoteIn(document: DocumentSnapshot): AnimalVote? {
+        val fields = arrayOfNulls<Any>(voteFieldPaths.size)
+        fields.fillFrom(document)
+        return VoteDocument.toVote(fields)
+    }
+
     // Saves what [writes] does in one transaction, all or none of it. Firestore runs [writes]
     // again if a document it read changes before the transaction is saved.
     private suspend fun commitTransaction(writes: Transaction.() -> Unit) {
@@ -106,16 +115,19 @@ class FirestoreVoteRepository(
         }
     }
 
-    // Reads the post's counts, then writes the user's new vote, or deletes it, and the counts of
-    // the animals it moves between. The VoteException that voteCountsAfter throws for an animal
-    // past the cap comes before any write, and fails the transaction.
-    private fun Transaction.writeVoteChange(
+    // Reads the post and the user's saved vote on it, then writes the vote [request] asks for, or
+    // deletes it, and the counts of the animals it moves between. The VoteExceptions of a post
+    // that's gone or was reclassified, or of an animal past the cap, come before any write, and
+    // fail the transaction.
+    private fun Transaction.writeVote(
         vote: DocumentReference,
         post: DocumentReference,
-        change: VoteChange
+        request: VoteRequest
     ) {
-        val voteCounts = PostDocument.voteCountsOf(get(post).get(voteCountsPath))
-        val countsAfter = voteCountsAfter(change, voteCounts)
+        val tally = get(post).toVoteTally() ?:
+            throw VoteException(IllegalStateException("Post ${request.postId} is gone"))
+        val change = request.changeFrom(savedVoteIn(get(vote)), tally.round) ?: return
+        val countsAfter = voteCountsAfter(change, tally.voteCounts)
         val newAnimal = change.newAnimal
         if (newAnimal == null) {
             delete(vote)
@@ -154,7 +166,5 @@ class FirestoreVoteRepository(
         const val TAG = "FirestoreVoteRepo"
 
         val voteFieldPaths = fieldPathsOf(VoteDocument.Field.entries)
-
-        val voteCountsPath: FieldPath = FieldPath.of(PostDocument.Field.VOTE_COUNTS.key)
     }
 }
