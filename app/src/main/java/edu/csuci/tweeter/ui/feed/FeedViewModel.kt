@@ -18,6 +18,8 @@ import edu.csuci.tweeter.data.PostLookupException
 import edu.csuci.tweeter.data.PostRepository
 import edu.csuci.tweeter.data.PostRows
 import edu.csuci.tweeter.data.PostTable
+import edu.csuci.tweeter.data.ProfileRepository
+import edu.csuci.tweeter.data.UserProfile
 import edu.csuci.tweeter.location.DeviceLocationProvider
 import edu.csuci.tweeter.location.GeoPoint
 import edu.csuci.tweeter.location.LastLocationStore
@@ -44,6 +46,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -95,6 +98,9 @@ private class ListedFeed(
  * @property isLoggedIn Whether a user is logged in, not a guest: the feed lets them like and save
  *     posts, and opens Log in for guests who try.
  * @property filterState The current category and distance filter state.
+ * @property authorPhotoUrls The profile photo URL of each user who has one, by user ID, shown on
+ *     their posts: none until profiles are read, since the posts don't wait for them, so authors
+ *     show their initials meanwhile.
  */
 data class FeedUiState(
     val listedPosts: PostRows = PostRows.EMPTY,
@@ -106,7 +112,8 @@ data class FeedUiState(
     val likedPostIds: Set<String> = emptySet(),
     val bookmarkedPostIds: Set<String> = emptySet(),
     val isLoggedIn: Boolean = false,
-    val filterState: FeedFilterState = FeedFilterState()
+    val filterState: FeedFilterState = FeedFilterState(),
+    val authorPhotoUrls: Map<String, String> = emptyMap()
 ) {
     /** Every post, newest first, of which the feed shows [listedPosts]. */
     val posts: PostTable
@@ -124,6 +131,7 @@ data class FeedUiState(
  * @param accountRepository Who is logged in: guests can't like or save posts, and only the user's
  *     own posts show a delete button.
  * @param followRepository Who the user follows, for [FeedChoice.FOLLOWING].
+ * @param profileRepository The authors' profiles, whose photos their posts show.
  * @param showInFeedRequest The post another screen asks the feed to show, which it scrolls to,
  *     showing everyone's posts if it shows only followed users and the post's author isn't one of
  *     them.
@@ -144,6 +152,7 @@ class FeedViewModel(
     private val postDeleter: PostDeleter,
     accountRepository: AccountRepository,
     followRepository: FollowRepository,
+    profileRepository: ProfileRepository,
     private val showInFeedRequest: ShowPostRequest,
     private val postLookup: PostLookup,
     private val showOnMapRequest: ShowPostRequest,
@@ -207,6 +216,9 @@ class FeedViewModel(
                 showUnlistedPost(feed)
             }
 
+    /** The logged-in user's ID, or null for guests, who can't delete posts. */
+    val loggedInUid: StateFlow<String?> = accountRepository.loggedInUid
+
     /**
      * The current state of the feed, updated whenever posts change, the user picks what to see,
      * who they follow changes, another screen asks the feed to show a post, or the user likes or
@@ -234,6 +246,9 @@ class FeedViewModel(
             .combine(postBookmarker.bookmarkedPostIdsStartingEmpty()) { state, bookmarkedPostIds ->
                 state.copy(bookmarkedPostIds = bookmarkedPostIds)
             }
+            .combine(authorPhotoUrlsStartingEmpty(profileRepository)) { state, authorPhotoUrls ->
+                state.copy(authorPhotoUrls = authorPhotoUrls)
+            }
             .flowOn(postsDispatcher)
             .stateIn(
                 scope = viewModelScope,
@@ -241,8 +256,18 @@ class FeedViewModel(
                 initialValue = FeedUiState()
             )
 
-    /** The logged-in user's ID, or null for guests, who can't delete posts. */
-    val loggedInUid: StateFlow<String?> = accountRepository.loggedInUid
+    // The photo URL of every user who has one, by ID, starting with none so the posts don't wait
+    // for profiles. The repository reads profiles again when its listener fails.
+    private fun authorPhotoUrlsStartingEmpty(
+        profileRepository: ProfileRepository
+    ): Flow<Map<String, String>> = profileRepository.getProfiles()
+        .map(::photoUrlsOf)
+        .distinctUntilChanged()
+        .onStart { emit(emptyMap()) }
+
+    private fun photoUrlsOf(profiles: List<UserProfile>): Map<String, String> =
+        profiles.filter { profile -> profile.photoUrl.isNotBlank() }
+            .associate { profile -> profile.uid to profile.photoUrl }
 
     /** Shows the posts as [choice] picks them from now on, ranked again in its order. */
     fun choose(choice: FeedChoice) {
@@ -409,6 +434,7 @@ class FeedViewModel(
                     postDeleter = application.container.postDeleter,
                     accountRepository = application.container.accountRepository,
                     followRepository = application.container.followRepository,
+                    profileRepository = application.container.profileRepository,
                     showInFeedRequest = application.container.showInFeedRequest,
                     postLookup = application.container.postLookup,
                     showOnMapRequest = application.container.showOnMapRequest,

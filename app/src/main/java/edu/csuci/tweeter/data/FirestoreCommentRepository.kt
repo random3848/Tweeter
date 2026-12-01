@@ -7,6 +7,7 @@ import com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -22,12 +23,16 @@ private const val TIMESTAMP = "timestamp"
  * Comments stored in Firestore at posts/{postId}/comments/{commentId}.
  *
  * @param firestore Stores the comments.
+ * @param dispatcher Runs comment callbacks and parsing off the main thread.
  */
-class FirestoreCommentRepository(private val firestore: FirebaseFirestore) : CommentRepository {
+class FirestoreCommentRepository(
+    private val firestore: FirebaseFirestore,
+    private val dispatcher: CoroutineDispatcher
+) : CommentRepository {
     override fun getComments(postId: String): Flow<List<Comment>> = callbackFlow {
         val registration = commentsOf(postId)
             .orderBy(TIMESTAMP, Query.Direction.ASCENDING)
-            .addSnapshotListener { snapshot, error ->
+            .addSnapshotListener(dispatcher.serialExecutor()) { snapshot, error ->
                 if (error != null) {
                     close(CommentException(error))
                     return@addSnapshotListener
@@ -41,14 +46,67 @@ class FirestoreCommentRepository(private val firestore: FirebaseFirestore) : Com
     }
 
     override suspend fun addComment(postId: String, author: UserProfile, text: String) {
+        val post = firestore.collection(PostDocument.COLLECTION).document(postId)
+        val comment = commentsOf(postId).document()
+
         val fields = mapOf(
             AUTHOR_UID to author.uid,
             USERNAME to author.displayName,
             TEXT to text,
             TIMESTAMP to FieldValue.serverTimestamp()
         )
+
         try {
-            commentsOf(postId).add(fields).await()
+            firestore.runBatch { batch ->
+                batch.set(comment, fields)
+                batch.update(
+                    post,
+                    mapOf(
+                        PostDocument.Field.COMMENT_COUNT.key to FieldValue.increment(1L),
+                        "lastCommentId" to comment.id
+                    )
+                )
+            }.await()
+        } catch (error: FirebaseException) {
+            throw CommentException(error)
+        }
+    }
+
+    override suspend fun deleteComment(postId: String, commentId: String) {
+        val post = firestore.collection(PostDocument.COLLECTION).document(postId)
+        val comment = commentsOf(postId).document(commentId)
+
+        try {
+            firestore.runTransaction<Unit> { transaction ->
+                val commentSnapshot = transaction.get(comment)
+
+                // Already deleted: leave the count unchanged.
+                if (!commentSnapshot.exists()) {
+                    return@runTransaction
+                }
+
+                val postSnapshot = transaction.get(post)
+                val count = postSnapshot.getLong(
+                    PostDocument.Field.COMMENT_COUNT.key
+                ) ?: 0L
+
+                if (!postSnapshot.exists() || count <= 0L) {
+                    throw CommentException(
+                        IllegalStateException(
+                            "The post must have an accurate comment count before deletion"
+                        )
+                    )
+                }
+
+                transaction.delete(comment)
+                transaction.update(
+                    post,
+                    mapOf(
+                        PostDocument.Field.COMMENT_COUNT.key to count - 1L,
+                        "lastDeletedCommentId" to commentId
+                    )
+                )
+            }.await()
         } catch (error: FirebaseException) {
             throw CommentException(error)
         }

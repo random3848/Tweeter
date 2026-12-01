@@ -1,8 +1,10 @@
 package edu.csuci.tweeter.ui.profile
 
 import edu.csuci.tweeter.data.AccountRepository
+import edu.csuci.tweeter.data.FakePrivacyRepository
 import edu.csuci.tweeter.data.FollowException
 import edu.csuci.tweeter.data.FollowRepository
+import edu.csuci.tweeter.data.PrivacyRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -112,10 +114,36 @@ class FollowViewModelTest {
         assertFalse(viewModel.uiState.value.isFollowing)
     }
 
-    private fun createViewModel(userUid: String = OTHER_UID): FollowViewModel = FollowViewModel(
+    @Test
+    fun pendingRequest_canBeCancelledWithoutFollowing() {
+        val privacy = FakePrivacyRepository()
+        privacy.privateAccount.value = true
+        privacy.requested.value = true
+
+        val model = createViewModel(privacyRepository = privacy)
+
+        assertTrue(model.uiState.value.isRequested)
+        assertFalse(model.uiState.value.isFollowing)
+
+        model.follow()
+
+        assertEquals(null, followRepository.followedUid)
+        assertFalse(model.uiState.value.isFollowing)
+
+        model.cancelRequest()
+
+        assertFalse(model.uiState.value.isRequested)
+        assertFalse(model.uiState.value.isFollowing)
+    }
+
+    private fun createViewModel(
+        userUid: String = OTHER_UID,
+        privacyRepository: PrivacyRepository = FakePrivacyRepository()
+    ): FollowViewModel = FollowViewModel(
         userUid = userUid,
         accountRepository = accountRepository,
-        followRepository = followRepository
+        followRepository = followRepository,
+        privacyRepository = privacyRepository
     )
 
     private class FakeFollowRepository : FollowRepository {
