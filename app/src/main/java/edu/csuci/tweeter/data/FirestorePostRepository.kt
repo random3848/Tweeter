@@ -5,7 +5,7 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -43,7 +43,7 @@ class FirestorePostRepository(
         .distinctUntilChanged(PostTable::holdsSamePosts)
         .sharedWhileCollected(scope)
 
-    override fun getPostTable(): Flow<PostTable> = postTable
+    override fun getPostTable(): SharedFlow<PostTable> = postTable
 
     override suspend fun addPost(post: Post) {
         guestSignIn.signInIfSignedOut()
