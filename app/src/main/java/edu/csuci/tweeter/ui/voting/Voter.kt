@@ -11,6 +11,17 @@ enum class Voter {
     /** Any other logged-in user, who can vote. */
     USER;
 
+    /**
+     * Returns, of what a vote control can do, the one for this voter: [forGuest] for a guest,
+     * [forPoster] for the poster, who can't vote, and [forUser] for anyone else. Every screen
+     * chooses its vote controls here, so a new kind of voter has to be handled in one place.
+     */
+    fun <T> pick(forGuest: T, forPoster: T, forUser: T): T = when (this) {
+        GUEST -> forGuest
+        POSTER -> forPoster
+        USER -> forUser
+    }
+
     /** Finds [Voter]s. */
     companion object {
         /**

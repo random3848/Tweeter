@@ -85,24 +85,17 @@ fun VotingScreen(
                 PostVotesList(
                     uiState = uiState,
                     onOpenAnimal = onOpenAnimal,
-                    onVote = voteActionFor(uiState.voter, viewModel::toggleVote, onLogIn),
+                    onVote = uiState.voter.pick<((String) -> Unit)?>(
+                        forGuest = { _ -> onLogIn() },
+                        // The poster gets no arrows.
+                        forPoster = null,
+                        forUser = viewModel::toggleVote
+                    ),
                     modifier = bodyModifier
                 )
             }
         }
     }
-}
-
-// What a share's arrow does for [voter]: votes for its animal, opens Log in for a guest, or
-// nothing for the poster, who gets no arrows.
-private fun voteActionFor(
-    voter: Voter,
-    toggleVote: (String) -> Unit,
-    onLogIn: () -> Unit
-): ((String) -> Unit)? = when (voter) {
-    Voter.GUEST -> { _: String -> onLogIn() }
-    Voter.POSTER -> null
-    Voter.USER -> toggleVote
 }
 
 // The post's photo, then its shares.
