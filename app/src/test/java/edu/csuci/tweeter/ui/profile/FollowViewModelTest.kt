@@ -1,8 +1,11 @@
 package edu.csuci.tweeter.ui.profile
 
 import edu.csuci.tweeter.data.AccountRepository
+import edu.csuci.tweeter.data.FakePrivacyRepository
 import edu.csuci.tweeter.data.FollowException
 import edu.csuci.tweeter.data.FollowRepository
+import edu.csuci.tweeter.data.PrivacyRepository
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -16,13 +19,21 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+
+private val NOT_FOLLOWING = FollowUiState.Loaded(FollowRelationship.NONE)
+private val FOLLOWING = FollowUiState.Loaded(FollowRelationship.FOLLOWING)
+private val PRIVATE_NOT_FOLLOWING = FollowUiState.Loaded(FollowRelationship.NONE, isPrivate = true)
+private val PRIVATE_REQUESTED =
+    FollowUiState.Loaded(FollowRelationship.REQUESTED, isPrivate = true)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FollowViewModelTest {
     private val accountRepository = FakeAccountRepository(VIEWER_UID)
     private val followRepository = FakeFollowRepository()
+    private val privacyRepository = FakePrivacyRepository()
 
     @Before
     fun setUp() {
@@ -41,7 +52,7 @@ class FollowViewModelTest {
         viewModel.follow()
 
         assertEquals(OTHER_UID, followRepository.followedUid)
-        assertEquals(FollowUiState.Loaded(isFollowing = true), viewModel.uiState.value)
+        assertEquals(FOLLOWING, viewModel.uiState.value)
     }
 
     @Test
@@ -52,7 +63,7 @@ class FollowViewModelTest {
         viewModel.unfollow()
 
         assertEquals(OTHER_UID, followRepository.unfollowedUid)
-        assertEquals(FollowUiState.Loaded(isFollowing = false), viewModel.uiState.value)
+        assertEquals(NOT_FOLLOWING, viewModel.uiState.value)
     }
 
     @Test
@@ -89,6 +100,18 @@ class FollowViewModelTest {
     }
 
     @Test
+    fun observeRequested_failure_showsError() {
+        val viewModel = createViewModel(
+            privacyRepository = object : PrivacyRepository by privacyRepository {
+                override fun observeRequested(requesterUid: String, ownerUid: String) =
+                    flow<Boolean> { throw IOException("Could not read the request") }
+            }
+        )
+
+        assertEquals(FollowUiState.ReadFailed, viewModel.uiState.value)
+    }
+
+    @Test
     fun retry_afterReadFailure_loadsRelationshipAndKeepsListening() {
         followRepository.readFails.value = true
         val viewModel = createViewModel()
@@ -100,11 +123,11 @@ class FollowViewModelTest {
         viewModel.retry()
 
         assertEquals(2, followRepository.observeCount)
-        assertEquals(FollowUiState.Loaded(isFollowing = true), viewModel.uiState.value)
+        assertEquals(FOLLOWING, viewModel.uiState.value)
 
         followRepository.following.value = false
 
-        assertEquals(FollowUiState.Loaded(isFollowing = false), viewModel.uiState.value)
+        assertEquals(NOT_FOLLOWING, viewModel.uiState.value)
     }
 
     @Test
@@ -118,7 +141,7 @@ class FollowViewModelTest {
 
         assertEquals(1, followRepository.changeCount)
         assertEquals(
-            FollowUiState.Loaded(isFollowing = false, change = FollowChange.RUNNING),
+            NOT_FOLLOWING.copy(change = FollowChange.Running()),
             viewModel.uiState.value
         )
     }
@@ -131,7 +154,7 @@ class FollowViewModelTest {
 
         followRepository.finishChanges()
 
-        assertEquals(FollowUiState.Loaded(isFollowing = true), viewModel.uiState.value)
+        assertEquals(FOLLOWING, viewModel.uiState.value)
     }
 
     @Test
@@ -141,10 +164,7 @@ class FollowViewModelTest {
 
         viewModel.follow()
 
-        assertEquals(
-            FollowUiState.Loaded(isFollowing = false, change = FollowChange.FAILED),
-            viewModel.uiState.value
-        )
+        assertEquals(NOT_FOLLOWING.copy(change = FollowChange.Failed), viewModel.uiState.value)
     }
 
     @Test
@@ -155,10 +175,7 @@ class FollowViewModelTest {
 
         viewModel.unfollow()
 
-        assertEquals(
-            FollowUiState.Loaded(isFollowing = true, change = FollowChange.FAILED),
-            viewModel.uiState.value
-        )
+        assertEquals(FOLLOWING.copy(change = FollowChange.Failed), viewModel.uiState.value)
     }
 
     @Test
@@ -170,10 +187,7 @@ class FollowViewModelTest {
         viewModel.retry()
 
         assertEquals(1, followRepository.observeCount)
-        assertEquals(
-            FollowUiState.Loaded(isFollowing = false, change = FollowChange.FAILED),
-            viewModel.uiState.value
-        )
+        assertEquals(NOT_FOLLOWING.copy(change = FollowChange.Failed), viewModel.uiState.value)
     }
 
     @Test
@@ -186,7 +200,7 @@ class FollowViewModelTest {
         viewModel.follow()
 
         assertEquals(2, followRepository.changeCount)
-        assertEquals(FollowUiState.Loaded(isFollowing = true), viewModel.uiState.value)
+        assertEquals(FOLLOWING, viewModel.uiState.value)
     }
 
     @Test
@@ -227,19 +241,122 @@ class FollowViewModelTest {
         viewModel.retry()
 
         assertEquals(2, followRepository.observeCount)
-        assertEquals(FollowUiState.Loaded(isFollowing = true), viewModel.uiState.value)
+        assertEquals(FOLLOWING, viewModel.uiState.value)
     }
 
-    private fun createViewModel(userUid: String = OTHER_UID): FollowViewModel = FollowViewModel(
+    @Test
+    fun pendingRequest_canBeCancelledWithoutFollowing() {
+        privacyRepository.privateAccount.value = true
+        privacyRepository.requested.value = true
+        val viewModel = createViewModel()
+        viewModel.follow()
+
+        viewModel.cancelRequest()
+
+        assertEquals(null, followRepository.followedUid)
+        assertEquals(PRIVATE_NOT_FOLLOWING, viewModel.uiState.value)
+    }
+
+    @Test
+    fun follow_privateAccount_showsRequestWhileSending() {
+        privacyRepository.privateAccount.value = true
+        followRepository.holdChanges()
+        val viewModel = createViewModel()
+
+        viewModel.follow()
+
+        assertTrue(requestShownBy(viewModel))
+    }
+
+    @Test
+    fun follow_privateAccountRequestSent_showsRequestBeforeReadShowsIt() {
+        privacyRepository.privateAccount.value = true
+        followRepository.followsAtOnce = false
+        val viewModel = createViewModel()
+
+        viewModel.follow()
+
+        assertTrue(requestShownBy(viewModel))
+    }
+
+    @Test
+    fun follow_privateAccountRequestSent_settlesOnceReadShowsIt() {
+        privacyRepository.privateAccount.value = true
+        followRepository.followsAtOnce = false
+        val viewModel = createViewModel()
+        viewModel.follow()
+
+        privacyRepository.requested.value = true
+
+        assertEquals(PRIVATE_REQUESTED, viewModel.uiState.value)
+    }
+
+    @Test
+    fun follow_privateAccountFails_showsNoRequest() {
+        privacyRepository.privateAccount.value = true
+        followRepository.changeFails = true
+        val viewModel = createViewModel()
+
+        viewModel.follow()
+
+        assertEquals(
+            PRIVATE_NOT_FOLLOWING.copy(change = FollowChange.Failed),
+            viewModel.uiState.value
+        )
+    }
+
+    @Test
+    fun follow_requestApprovedBeforeReadShowsIt_showsFollowing() {
+        privacyRepository.privateAccount.value = true
+        followRepository.followsAtOnce = false
+        val viewModel = createViewModel()
+        viewModel.follow()
+
+        followRepository.following.value = true
+
+        assertEquals(
+            FollowUiState.Loaded(FollowRelationship.FOLLOWING, isPrivate = true),
+            viewModel.uiState.value
+        )
+    }
+
+    @Test
+    fun cancelRequest_failure_showsRequestAgainAndError() {
+        privacyRepository.privateAccount.value = true
+        privacyRepository.requested.value = true
+        val viewModel = createViewModel(
+            privacyRepository = object : PrivacyRepository by privacyRepository {
+                override suspend fun cancelRequest(ownerUid: String) =
+                    throw IOException("Could not cancel the request")
+            }
+        )
+
+        viewModel.cancelRequest()
+
+        assertEquals(PRIVATE_REQUESTED.copy(change = FollowChange.Failed), viewModel.uiState.value)
+    }
+
+    private fun requestShownBy(viewModel: FollowViewModel): Boolean =
+        (viewModel.uiState.value as? FollowUiState.Loaded)?.isRequested == true
+
+    private fun createViewModel(
+        userUid: String = OTHER_UID,
+        privacyRepository: PrivacyRepository = this.privacyRepository
+    ): FollowViewModel = FollowViewModel(
         userUid = userUid,
         accountRepository = accountRepository,
-        followRepository = followRepository
+        followRepository = followRepository,
+        privacyRepository = privacyRepository
     )
 
     private class FakeFollowRepository : FollowRepository {
         val following = MutableStateFlow(false)
         val readFails = MutableStateFlow(false)
         var changeFails: Boolean = false
+
+        // Whether following makes the viewer a follower at once, as for a public account, rather
+        // than sending a request the test answers.
+        var followsAtOnce: Boolean = true
         var followedUid: String? = null
         var unfollowedUid: String? = null
         var observeCount: Int = 0
@@ -281,7 +398,9 @@ class FollowViewModelTest {
         override suspend fun follow(userUid: String) {
             answerChange()
             followedUid = userUid
-            following.value = true
+            if (followsAtOnce) {
+                following.value = true
+            }
         }
 
         override suspend fun unfollow(userUid: String) {

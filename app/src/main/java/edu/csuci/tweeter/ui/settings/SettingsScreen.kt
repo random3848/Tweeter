@@ -36,17 +36,24 @@ import edu.csuci.tweeter.ui.theme.WHITE
  * @param onBack Returns to the previous screen.
  * @param onLoggedOut Opens Profile after logout.
  * @param modifier Applied to the whole screen.
- * @param settingsViewModel Supplies account actions and their status.
+ * @param settingsViewModel Supplies account actions, appearance preferences and their status.
+ * @param privacyViewModel Supplies account privacy and follow requests.
  */
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     onLoggedOut: () -> Unit,
     modifier: Modifier = Modifier,
-    settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory)
+    settingsViewModel: SettingsViewModel = viewModel(
+        factory = SettingsViewModel.factory
+    ),
+    privacyViewModel: PrivacySettingsViewModel = viewModel(
+        factory = PrivacySettingsViewModel.factory
+    )
 ) {
     val status by settingsViewModel.status.collectAsStateWithLifecycle()
     val themeChoice by settingsViewModel.themeChoice.collectAsStateWithLifecycle()
+    val privacy by privacyViewModel.uiState.collectAsStateWithLifecycle()
     val currentOnLoggedOut by rememberUpdatedState(onLoggedOut)
 
     LaunchedEffect(status) {
@@ -70,6 +77,15 @@ fun SettingsScreen(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
         ) {
+            PrivacySettingsContent(
+                state = privacy,
+                enabled = status == SettingsStatus.READY || status == SettingsStatus.FAILED,
+                onPrivateChange = privacyViewModel::setPrivate,
+                onRetry = privacyViewModel::retry,
+                onAccept = privacyViewModel::accept,
+                onDecline = privacyViewModel::decline
+            )
+
             Text(
                 text = stringResource(R.string.settings_appearance),
                 style = MaterialTheme.typography.labelLarge,
@@ -111,8 +127,8 @@ fun SettingsScreen(
             ) {
                 TextButton(
                     onClick = settingsViewModel::logOut,
-                    enabled = status == SettingsStatus.READY ||
-                        status == SettingsStatus.FAILED,
+                    enabled = !privacy.isChanging &&
+                        (status == SettingsStatus.READY || status == SettingsStatus.FAILED),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp, vertical = 4.dp)

@@ -4,6 +4,7 @@ import com.google.firebase.FirebaseException
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -74,7 +75,9 @@ class FirestoreProfileRepository(
 
     override suspend fun saveProfile(profile: UserProfile) {
         try {
-            profiles.document(profile.uid).set(ProfileDocument.fieldsOf(profile)).await()
+            profiles.document(profile.uid)
+                .set(ProfileDocument.fieldsOf(profile), SetOptions.merge())
+                .await()
         } catch (error: FirebaseException) {
             throw ProfileSaveException(error)
         }

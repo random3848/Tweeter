@@ -100,16 +100,30 @@ fun UserProfileScreen(
             }
 
             is UserProfileUiState.Loaded -> {
+                val followViewModel: FollowViewModel = viewModel(
+                    key = "follow:$userUid",
+                    factory = FollowViewModel.createFactory(userUid)
+                )
+                val followState by followViewModel.uiState.collectAsStateWithLifecycle()
+
+                val postsArePrivate = state.profile.isPrivate &&
+                    !state.isOwnProfile &&
+                    !followState.isFollowing
+
                 ProfileContent(
                     profile = state.profile,
                     table = state.table,
-                    rows = state.rows
+                    rows = if (postsArePrivate) IntArray(0) else state.rows,
+                    postsArePrivate = postsArePrivate
                 ) {
                     ProfileFollowControls(
                         userUid = userUid,
                         isLoggedIn = state.isLoggedIn,
-                        onLogIn = onLogIn
+                        isPrivate = state.profile.isPrivate,
+                        onLogIn = onLogIn,
+                        followViewModel = followViewModel
                     )
+
                     ReportUserButton(
                         userUid = userUid,
                         isLoggedIn = state.isLoggedIn,
@@ -125,8 +139,10 @@ fun UserProfileScreen(
 private fun ProfileFollowControls(
     userUid: String,
     isLoggedIn: Boolean,
+    isPrivate: Boolean,
     onLogIn: () -> Unit,
     followViewModel: FollowViewModel = viewModel(
+        key = "follow:$userUid",
         factory = FollowViewModel.createFactory(userUid)
     )
 ) {
@@ -137,37 +153,67 @@ private fun ProfileFollowControls(
         return
     }
 
+    val followLabel = if (isPrivate) R.string.profile_request_follow else R.string.profile_follow
     when (val state = uiState) {
         FollowUiState.NotAllowed, FollowUiState.Loading -> {
-            FollowButton(label = R.string.profile_follow, onClick = {}, enabled = false)
+            FollowButton(label = followLabel, onClick = {}, enabled = false)
         }
 
         FollowUiState.ReadFailed -> {
-            FollowButton(label = R.string.profile_follow, onClick = {}, enabled = false)
+            FollowButton(label = followLabel, onClick = {}, enabled = false)
             FollowFailedMessage()
             TextButton(onClick = followViewModel::retry) {
                 Text(text = stringResource(R.string.profile_follow_retry))
             }
         }
 
-        is FollowUiState.Loaded -> {
-            if (state.isFollowing) {
-                FollowButton(
-                    label = R.string.profile_unfollow,
-                    onClick = followViewModel::unfollow,
-                    enabled = state.canChange
-                )
-            } else {
-                FollowButton(
-                    label = R.string.profile_follow,
-                    onClick = followViewModel::follow,
-                    enabled = state.canChange
-                )
-            }
-            if (state.change == FollowChange.FAILED) {
-                FollowFailedMessage()
-            }
+        is FollowUiState.Loaded -> LoadedFollowControls(state, followLabel, followViewModel)
+    }
+}
+
+// The button cancels a request, unfollows, or follows, which for a private account asks to.
+@Composable
+private fun LoadedFollowControls(
+    state: FollowUiState.Loaded,
+    @StringRes followLabel: Int,
+    followViewModel: FollowViewModel
+) {
+    when {
+        state.isRequested -> {
+            FollowButton(
+                label = R.string.profile_requested,
+                onClick = followViewModel::cancelRequest,
+                enabled = state.canChange
+            )
         }
+
+        state.isFollowing -> {
+            FollowButton(
+                label = R.string.profile_unfollow,
+                onClick = followViewModel::unfollow,
+                enabled = state.canChange
+            )
+        }
+
+        else -> {
+            FollowButton(
+                label = followLabel,
+                onClick = followViewModel::follow,
+                enabled = state.canChange
+            )
+        }
+    }
+
+    if (state.isRequested) {
+        Text(
+            text = stringResource(R.string.profile_request_pending),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    if (state.change == FollowChange.Failed) {
+        FollowFailedMessage()
     }
 }
 
