@@ -54,7 +54,7 @@ fun ReportPostButton(
         Icon(
             painter = painterResource(R.drawable.ic_flag),
             contentDescription = stringResource(R.string.report_post),
-            tint = MaterialTheme.colorScheme.error
+            tint = MaterialTheme.colorScheme.primary
         )
     }
 
