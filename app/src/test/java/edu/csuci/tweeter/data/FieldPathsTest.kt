@@ -10,7 +10,12 @@ class FieldPathsTest {
         val paths = fieldPathsOf(ProfileDocument.Field.entries)
 
         assertEquals(
-            listOf(FieldPath.of("displayName"), FieldPath.of("bio"), FieldPath.of("photoUrl")),
+            listOf(
+                FieldPath.of("displayName"),
+                FieldPath.of("bio"),
+                FieldPath.of("photoUrl"),
+                FieldPath.of("isPrivate")
+            ),
             paths.toList()
         )
     }

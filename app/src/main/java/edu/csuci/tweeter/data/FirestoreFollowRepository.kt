@@ -4,6 +4,7 @@ import com.google.firebase.FirebaseException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.QuerySnapshot
@@ -119,9 +120,34 @@ class FirestoreFollowRepository(
 
     private suspend fun createRelationship(userUid: String) {
         val followerUid = registeredFollowerUid(userUid)
-        relationship(followerUid, userUid)
-            .set(emptyMap<String, Any>())
-            .await()
+        val profile = firestore.collection(ProfileDocument.COLLECTION).document(userUid)
+        val follower = relationship(followerUid, userUid)
+        val request = profile.collection("followRequests").document(followerUid)
+
+        firestore.runTransaction { transaction ->
+            val owner = transaction.get(profile)
+            val accepted = transaction.get(follower)
+
+            if (!accepted.exists()) {
+                if (owner.getBoolean("isPrivate") == true) {
+                    // Private account: create a request, not a follower.
+                    transaction.set(
+                        request,
+                        mapOf(
+                            "requesterUid" to followerUid,
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                } else {
+                    // Public account: follow immediately.
+                    transaction.set(
+                        follower,
+                        mapOf("followerUid" to followerUid)
+                    )
+                    transaction.delete(request)
+                }
+            }
+        }.await()
     }
 
     override suspend fun unfollow(userUid: String) {
