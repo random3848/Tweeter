@@ -32,6 +32,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import edu.csuci.tweeter.R
@@ -40,10 +41,14 @@ import edu.csuci.tweeter.data.countedVoteOn
 import edu.csuci.tweeter.ui.CenteredMessage
 import edu.csuci.tweeter.ui.comments.PostComments
 import edu.csuci.tweeter.ui.postDetailsText
+import edu.csuci.tweeter.ui.profile.ProfileAvatar
 import edu.csuci.tweeter.ui.report.ReportPostButton
 import edu.csuci.tweeter.ui.voting.AnimalVoteControl
 import edu.csuci.tweeter.ui.voting.PostVotes
 import edu.csuci.tweeter.ui.voting.Voter
+
+// The list item key of the header, which no post's ID can equal: post IDs are UUIDs, with no '#'.
+private const val HEADER_KEY = "#header"
 
 /**
  * A screen's posts: a spinner while they are read, [emptyMessage] when there are none, and
@@ -72,6 +77,9 @@ import edu.csuci.tweeter.ui.voting.Voter
  *     for the same reason.
  * @param modifier Applied to the space the posts take.
  * @param listState The list's scroll position.
+ * @param header Shown above the posts, the spinner or [emptyMessage], scrolling with them, or
+ *     null for none. With none, the list's first item is the first post, which a screen that
+ *     scrolls to a post by its position relies on.
  */
 @Composable
 internal fun PostList(
@@ -87,16 +95,22 @@ internal fun PostList(
     votes: PostVotes,
     bookmarks: PostBookmarks,
     modifier: Modifier = Modifier,
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
+    authorPhotoUrls: Map<String, String> = emptyMap(),
+    header: (@Composable () -> Unit)? = null
 ) {
     when {
         isLoading -> {
-            Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            PostListStatus(header = header, listState = listState, modifier = modifier) {
                 CircularProgressIndicator()
             }
         }
 
-        listedPosts.rows.isEmpty() -> CenteredMessage(text = emptyMessage, modifier = modifier)
+        listedPosts.rows.isEmpty() -> {
+            PostListStatus(header = header, listState = listState, modifier = modifier) {
+                CenteredMessage(text = emptyMessage)
+            }
+        }
 
         else -> {
             PostItems(
@@ -110,8 +124,39 @@ internal fun PostList(
                 likes = likes,
                 votes = votes,
                 bookmarks = bookmarks,
+                authorPhotoUrls = authorPhotoUrls,
+                header = header,
                 modifier = modifier
             )
+        }
+    }
+}
+
+// What the list shows instead of posts, such as a spinner, centered in the space the posts take,
+// or under the header, if there is one, where the two scroll together. It keeps the list's scroll
+// position, so deleting the last post leaves the message in view rather than scrolling to the top.
+@Composable
+private fun PostListStatus(
+    header: (@Composable () -> Unit)?,
+    listState: LazyListState,
+    modifier: Modifier = Modifier,
+    status: @Composable () -> Unit
+) {
+    if (header == null) {
+        Box(modifier = modifier, contentAlignment = Alignment.Center) { status() }
+        return
+    }
+    LazyColumn(state = listState, modifier = modifier) {
+        item(key = HEADER_KEY) { header() }
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                status()
+            }
         }
     }
 }
@@ -130,6 +175,8 @@ private fun PostItems(
     likes: PostLikes,
     votes: PostVotes,
     bookmarks: PostBookmarks,
+    authorPhotoUrls: Map<String, String>,
+    header: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val posts = listedPosts.table
@@ -140,6 +187,7 @@ private fun PostItems(
         modifier = modifier,
         contentPadding = PaddingValues(bottom = 16.dp)
     ) {
+        header?.let { item(key = HEADER_KEY) { it() } }
         items(count = rows.size, key = { index -> posts.id(rows[index]) }) { index ->
             val row = rows[index]
             val postId = posts.id(row)
@@ -147,20 +195,20 @@ private fun PostItems(
             var showsComments by rememberSaveable(postId) { mutableStateOf(false) }
             val authorUid = posts.authorUid(row)
             PostHeader(
+                postId = postId,
                 avatarInitials = posts.avatarInitials(row),
+                avatarPhotoUrl = authorPhotoUrls[authorUid].orEmpty(),
                 username = posts.username(row),
                 details = postDetailsText(posts.locationName(row), posts.timestampMillis(row)),
                 authorUid = authorUid,
-                onOpenProfile = onOpenProfile
-            ) {
-                PostHeaderAction(
-                    postId = postId,
-                    authorUid = authorUid,
-                    loggedInUid = loggedInUid,
-                    onDelete = onDelete,
-                    onLogIn = onLogIn
-                )
-            }
+                // A guest's ID is null, and a post shared while logged out has no author, so
+                // neither matches.
+                isMine = loggedInUid != null && authorUid == loggedInUid,
+                onOpenProfile = onOpenProfile,
+                onDelete = onDelete,
+                isLoggedIn = loggedInUid != null,
+                onLogIn = onLogIn
+            )
             PhotoWithMapLabel(
                 postId = postId,
                 imageUri = posts.imageUri(row),
@@ -181,6 +229,7 @@ private fun PostItems(
                         onClick = { likes.onLike(postId) }
                     )
                     CommentsButton(
+                        commentCount = posts.commentCount(row),
                         isOpen = showsComments,
                         onClick = { showsComments = !showsComments }
                     )
@@ -228,25 +277,34 @@ private fun PostItems(
 }
 
 /**
- * The top of a post: the poster's avatar and name, where the post was shared and how long ago,
- * and [action] at the right end. Pressing it opens the author's profile. It receives the displayed
- * texts and author UID separately from the post table.
+ * The top of a post: the poster's avatar and name, where the post was shared and how long ago.
+ * Pressing it opens the author's profile. On the logged-in user's own posts it also has a delete
+ * button, which asks before deleting. It receives the displayed texts and author UID separately
+ * from the post table.
  *
- * @param avatarInitials The initials in the poster's avatar.
+ * @param postId The post's ID, which [onDelete] is called with.
+ * @param avatarInitials The initials in the poster's avatar, shown when they have no photo.
+ * @param avatarPhotoUrl The poster's profile photo URL, or blank to show [avatarInitials].
  * @param username The poster's name.
  * @param details Where the post was shared and how long ago, as [postDetailsText] puts it.
  * @param authorUid The Firebase UID of the post's author.
+ * @param isMine Whether the logged-in user wrote the post, which shows the delete button.
  * @param onOpenProfile Opens the profile of the author with the given UID.
- * @param action The button at the right end, as [PostHeaderAction] chooses it.
+ * @param onDelete Deletes the post with the given ID, once the user confirms.
  */
 @Composable
 private fun PostHeader(
+    postId: String,
     avatarInitials: String,
+    avatarPhotoUrl: String,
     username: String,
     details: String,
     authorUid: String,
+    isMine: Boolean,
     onOpenProfile: (String) -> Unit,
-    action: @Composable () -> Unit
+    onDelete: (String) -> Unit,
+    isLoggedIn: Boolean,
+    onLogIn: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -261,21 +319,16 @@ private fun PostHeader(
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = avatarInitials,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
+        ProfileAvatar(
+            initials = avatarInitials,
+            photoUrl = avatarPhotoUrl,
+            size = 36.dp,
+            initialsStyle = MaterialTheme.typography.titleMedium,
+            // The username beside it says whose post it is; the photo would only repeat it.
+            modifier = Modifier.clearAndSetSemantics {}
+        )
 
-        // Takes the leftover width, which puts the action at the right edge.
+        // Takes the leftover width, which puts the delete button at the right edge.
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -292,40 +345,16 @@ private fun PostHeader(
             )
         }
 
-        action()
-    }
-}
-
-/**
- * The button at the right end of a post's header: on the logged-in user's own posts a delete
- * button, which asks before deleting, and on other users' posts a flag that reports them. It's in
- * the header rather than the like and comments row so the animal's name has room there.
- *
- * @param postId The post's ID.
- * @param authorUid The Firebase UID of the post's author; empty for a post shared while logged
- *     out, which has nobody to report.
- * @param loggedInUid The logged-in user's ID, or null for guests, whose flag opens Log in.
- * @param onDelete Deletes the post with the given ID, once the user confirms.
- * @param onLogIn Opens Log in, for a guest who wants to report the post.
- */
-@Composable
-private fun PostHeaderAction(
-    postId: String,
-    authorUid: String,
-    loggedInUid: String?,
-    onDelete: (String) -> Unit,
-    onLogIn: () -> Unit
-) {
-    val isMine = loggedInUid != null && authorUid == loggedInUid
-    if (isMine) {
-        DeletePostButton(postId = postId, onDelete = onDelete)
-    } else if (authorUid.isNotBlank()) {
-        ReportPostButton(
-            postId = postId,
-            authorUid = authorUid,
-            isLoggedIn = loggedInUid != null,
-            onLogIn = onLogIn
-        )
+        if (isMine) {
+            DeletePostButton(postId = postId, onDelete = onDelete)
+        } else if (authorUid.isNotBlank()) {
+            ReportPostButton(
+                postId = postId,
+                authorUid = authorUid,
+                isLoggedIn = isLoggedIn,
+                onLogIn = onLogIn
+            )
+        }
     }
 }
 

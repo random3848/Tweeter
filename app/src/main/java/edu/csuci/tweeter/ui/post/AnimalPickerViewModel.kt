@@ -1,5 +1,6 @@
 package edu.csuci.tweeter.ui.post
 
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,16 +10,23 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import edu.csuci.tweeter.TweeterApplication
+import edu.csuci.tweeter.data.AnimalLookupException
 import edu.csuci.tweeter.data.AnimalRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+// How long typing must pause before the field searches what was typed, so that a search goes out
+// once per word rather than per keystroke, as iNaturalist asks of apps.
+private const val TYPING_PAUSE_MILLIS = 300L
 
 /**
  * The animal field of a new post: suggests animals as the user types and holds the one they
  * choose.
  *
  * A post names its animal with one of the suggestions or leaves it empty, so the field is
- * [isComplete] only then; text the user typed without choosing a suggestion isn't posted.
+ * [isComplete] only then; text the user typed without choosing a suggestion isn't posted. The
+ * field searches once the user pauses typing.
  *
  * The dialog that votes for another animal on a post's animal
  * ([edu.csuci.tweeter.ui.voting.AnimalVoteDialog]) searches with it too, and only reads
@@ -41,18 +49,41 @@ class AnimalPickerViewModel(private val animalRepository: AnimalRepository) : Vi
     var suggestions by mutableStateOf<List<String>>(emptyList())
         private set
 
+    /** Whether the last search failed, so the field has no suggestions to show. */
+    var searchFailed by mutableStateOf(false)
+        private set
+
     /** Whether the field is empty or holds a chosen animal, so the post can be shared. */
     val isComplete: Boolean
         get() = query.isBlank() || chosenAnimal != null
 
-    /** Sets the field to [text] the user typed, forgetting any chosen animal, and searches it. */
+    /**
+     * Sets the field to [text] the user typed, forgetting any chosen animal and failed search, and
+     * searches it unless the user types more first. Blank text hides the suggestions at once.
+     */
     fun updateQuery(text: String) {
         query = text
         chosenAnimal = null
-        searchJob?.cancel()
+        searchFailed = false
         // Cancelling the previous search keeps its late results from replacing these.
+        searchJob?.cancel()
+        if (text.isBlank()) {
+            suggestions = emptyList()
+            return
+        }
         searchJob = viewModelScope.launch {
+            delay(TYPING_PAUSE_MILLIS)
+            showSuggestionsFor(text)
+        }
+    }
+
+    private suspend fun showSuggestionsFor(text: String) {
+        try {
             suggestions = animalRepository.searchAnimals(text)
+        } catch (error: AnimalLookupException) {
+            Log.w(TAG, "Searching \"$text\" failed", error)
+            suggestions = emptyList()
+            searchFailed = true
         }
     }
 
@@ -70,10 +101,13 @@ class AnimalPickerViewModel(private val animalRepository: AnimalRepository) : Vi
         query = ""
         chosenAnimal = null
         suggestions = emptyList()
+        searchFailed = false
     }
 
     /** Creates ViewModels that search the app's shared [AnimalRepository]. */
     companion object {
+        private const val TAG = "AnimalPickerViewModel"
+
         /** Supplies the animal repository from the application container. */
         val factory = viewModelFactory {
             initializer {

@@ -43,3 +43,26 @@ val AGREED_GREEN = Color(0xFF2E7D32)
 
 /** An animal name some votes on a post disagree with. */
 val DISPUTED_YELLOW = Color(0xFF8C6D00)
+
+// Dark theme counterparts of the colors above, used by Theme.kt when dark mode is on.
+
+/** Screens and the bars at the top and bottom. */
+val DARK_SURFACE = Color(0xFF0E1A1F)
+
+/** Text and icons. */
+val DARK_TEXT = Color(0xFFF4F6F5)
+
+/** Secondary text. Same as DARK_TEXT, so all dark mode text is one color. */
+val DARK_MUTED_TEXT = DARK_TEXT
+
+/** Tonal buttons. */
+val DARK_PALE_GRAY = Color(0xFF182830)
+
+/** Avatar placeholders and the round profile button. */
+val DARK_LIGHT_GRAY = Color(0xFF22343D)
+
+/** Dividers between rows and sections. */
+val DARK_DIVIDER_GRAY = Color(0xFF1B2A31)
+
+/** Lighter ERROR_RED for contrast on dark. */
+val DARK_ERROR_RED = Color(0xFFFF6B5A)

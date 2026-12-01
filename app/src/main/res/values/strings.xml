@@ -23,13 +23,32 @@
     <string name="search_animals">Animals</string>
     <string name="search_animals_loading">Finding animals…</string>
     <string name="search_open_profile">View profile</string>
-    <string name="search_open_animal">See its posts</string>
+    <string name="search_open_animal">Open its page</string>
     <plurals name="search_animal_post_count">
         <item quantity="one">%d post</item>
         <item quantity="other">%d posts</item>
     </plurals>
 
     <string name="animal_posts_empty">No posts name this animal.</string>
+    <string name="animal_posts_heading">Posts on Tweeter</string>
+    <string name="animal_lookup_in_progress">Looking this animal up on iNaturalist…</string>
+    <string name="animal_not_found">iNaturalist doesn\'t know an animal by this name, so only its posts are shown.</string>
+    <string name="animal_lookup_failed">Couldn\'t reach iNaturalist to show what this animal is.</string>
+    <string name="animal_lookup_retry">Try again</string>
+    <string name="animal_photo_description">Photo of %1$s</string>
+    <string name="animal_open_wikipedia">Read more on Wikipedia</string>
+    <string name="animal_open_inaturalist">View on iNaturalist</string>
+    <plurals name="animal_observation_count">
+        <item quantity="one">%1$s observation on iNaturalist</item>
+        <item quantity="other">%1$s observations on iNaturalist</item>
+    </plurals>
+    <string name="animal_status_least_concern">Least concern (IUCN Red List)</string>
+    <string name="animal_status_near_threatened">Near threatened (IUCN Red List)</string>
+    <string name="animal_status_vulnerable">Vulnerable (IUCN Red List)</string>
+    <string name="animal_status_endangered">Endangered (IUCN Red List)</string>
+    <string name="animal_status_critically_endangered">Critically endangered (IUCN Red List)</string>
+    <string name="animal_status_extinct_in_the_wild">Extinct in the wild (IUCN Red List)</string>
+    <string name="animal_status_extinct">Extinct (IUCN Red List)</string>
 
     <string name="animal_vote_agree">Agree</string>
     <string name="animal_vote_disagree">Disagree</string>
@@ -64,10 +83,10 @@
     <string name="feed_order_best">Best</string>
     <string name="feed_order_newest">Newest</string>
     <string name="feed_order_top">Top</string>
-    <string name="feed_friends">Friends</string>
-    <string name="feed_friends_empty">No posts from friends yet. Friends are people you follow who follow you back.</string>
-    <string name="feed_friends_unknown">Could not load your friends.</string>
-    <string name="feed_friends_retry">Retry</string>
+    <string name="feed_following">Following</string>
+    <string name="feed_following_empty">No posts from people you follow yet.</string>
+    <string name="feed_following_unknown">Could not load who you follow.</string>
+    <string name="feed_following_retry">Retry</string>
     <plurals name="feed_like_count">
         <item quantity="one">%1$d like</item>
         <item quantity="other">%1$d likes</item>
@@ -77,10 +96,10 @@
     <string name="map_post_photo_description">Photo taken here</string>
     <string name="map_popup_open">See the post on Home</string>
     <string name="map_filter_all">All</string>
-    <string name="map_filter_friends">Friends</string>
+    <string name="map_filter_following">Following</string>
     <string name="map_filter_mine">Mine</string>
-    <string name="map_friends_unknown">Could not load your friends.</string>
-    <string name="map_friends_retry">Retry</string>
+    <string name="map_following_unknown">Could not load who you follow.</string>
+    <string name="map_following_retry">Retry</string>
 
     <plurals name="profile_post_count">
         <item quantity="one">%d post</item>
@@ -144,6 +163,7 @@
     <string name="post_animal_label">Animal</string>
     <string name="post_animal_hint">Search for the animal, or leave this empty if you\'re not sure.</string>
     <string name="post_animal_not_chosen">Choose an animal from the list, or clear this field.</string>
+    <string name="post_animal_search_failed">Couldn\'t reach iNaturalist to find animals. Check your connection and keep typing to try again.</string>
 
     <string name="location_picker_use_my_location">Use my location</string>
     <string name="location_picker_no_fix">Couldn\'t get your location. Tap the map instead.</string>
@@ -197,6 +217,9 @@
     <string name="report_send">Send</string>
     <string name="report_cancel">Cancel</string>
     <string name="report_failed">Could not send the report. Please try again.</string>
+    <string name="report_sending">Sending…</string>
+    <string name="report_sending_queued">If you\'re offline, it\'s sent once you\'re back online, even if you close this.</string>
+    <string name="report_close">Close</string>
     <string name="report_sent_title">Report sent</string>
     <string name="report_sent_message">Thanks. Our team will review it.</string>
     <string name="report_sent_done">Done</string>
@@ -220,6 +243,10 @@
         <item quantity="other">%d followers</item>
     </plurals>
 
+    <string name="theme_title">Theme</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+
     <string name="notification_channel_animals_near_you">Rare animals near you</string>
     <string name="notification_channel_animals_near_you_description">When someone posts a rare animal near where you last used the app.</string>
     <string name="notification_rare_animal_title">Rare animal nearby: %1$s</string>
@@ -234,4 +261,36 @@
     <string name="notification_popular_post_text">%1$s likes · %2$s</string>
     <string name="notification_popular_post_text_no_place">%1$s likes</string>
 
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_account">Account</string>
+    <string name="settings_logging_out">Logging out…</string>
+    <string name="settings_log_out_failed">Could not log out. Please try again.</string>
+
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_private_account">Private account</string>
+    <string name="settings_privacy_description">Choose who can see your posts and follow you.</string>
+    <string name="settings_public_description">Your account is public. Anyone browsing Tweeter can see your posts and follow you.</string>
+    <string name="settings_private_description">Only you and your approved followers can see your posts. New followers need your approval. Your name, photo and bio stay visible.</string>
+    <string name="settings_privacy_load_failed">Could not load account privacy.</string>
+    <string name="settings_privacy_save_failed">Could not save your change. Please try again.</string>
+    <string name="settings_follow_requests">Follow requests</string>
+    <string name="settings_no_requests">No pending follow requests.</string>
+    <string name="settings_requests_failed">Could not load follow requests.</string>
+    <string name="settings_accept">Accept</string>
+    <string name="settings_decline">Decline</string>
+
+    <string name="profile_requested">Requested</string>
+    <string name="profile_request_follow">Request to follow</string>
+    <string name="profile_request_pending">Your request is awaiting approval. Tap Requested to cancel.</string>
+
+    <string name="profile_private_title">This account is private</string>
+    <string name="profile_private_message">Only approved followers can see their posts.</string>
+
+    <string name="comments_delete">Delete comment</string>
+    <string name="comments_delete_title">Delete comment?</string>
+    <string name="comments_delete_message">This comment will be permanently removed.</string>
+    <string name="comments_delete_confirm">Delete</string>
+    <string name="comments_delete_cancel">Cancel</string>
+    <string name="comments_delete_failed">Could not delete the comment. Please try again.</string>
 </resources>

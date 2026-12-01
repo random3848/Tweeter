@@ -1,57 +1,121 @@
 package edu.csuci.tweeter.data
 
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.tasks.await
 
 /**
- * A [PostRepository] that stores posts in Cloud Firestore, so they last and every user sees them.
+ * Shares the posts the current viewer is permitted to read.
  *
- * Posts are stored as described by [PostDocument]. Signs guests in with [guestSignIn] when
- * nobody is signed in, since the Firestore rules only let signed-in users read and write.
+ * Posts are queried by author so Firestore can enforce private-account permissions.
+ * Changing accounts or losing access clears the previous table.
  *
- * [getPostTable] returns the same flow to every caller: one snapshot listener, started in
- * [scope] while anyone collects and removed as soon as nobody does, so every screen shares one
- * listener and one parse per snapshot. Snapshots are delivered and parsed on [dispatcher], off
- * the main thread, one at a time in the order they arrive, so an older snapshot can never replace
- * a newer one. Of the snapshots that arrive while one is parsed, only the newest is kept. Only
- * [PostDocument]'s fields are read, into one array reused for every document. A table holding
- * the same posts as the last, as Firestore sends when only a post's write status changes, is
- * dropped there, once for every screen. When signing in or the listener fails, both are set up
- * again with [retryWithBackoff], while collectors keep the last table.
+ * @param guestSignIn Establishes the browsing session when needed.
+ * @param firestore Stores posts and profiles.
+ * @param access Supplies permitted authors.
+ * @param scope Shares the table between screens.
+ * @param dispatcher Sorts and parses posts off the main thread.
  */
 class FirestorePostRepository(
     private val guestSignIn: GuestSignIn,
-    firestore: FirebaseFirestore,
+    private val firestore: FirebaseFirestore,
+    private val access: FirestorePostAccess,
     scope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher
 ) : PostRepository {
     private val posts = firestore.collection(PostDocument.COLLECTION)
-    private val newestFirst =
-        posts.orderBy(PostDocument.Field.TIMESTAMP.key, Query.Direction.DESCENDING)
-    private val postTable = newestFirst.signedInSnapshots(guestSignIn, dispatcher)
-        .retryWithBackoff(TAG, resetsBackoff = QuerySnapshot::isFromServer)
-        .map(QuerySnapshot::toPostTable)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val postTable = access.observeAuthors()
+        .catch { error ->
+            emit(emptySet())
+            throw error
+        }
+        .retryWithBackoff(TAG, resetsBackoff = { it.isNotEmpty() })
+        .flatMapLatest { authors ->
+            flow {
+                emit(PostTable.EMPTY)
+                emitAll(postsOf(authors))
+            }
+        }
         .flowOn(dispatcher)
         .distinctUntilChanged(PostTable::holdsSamePosts)
         .sharedWhileCollected(scope)
 
     override fun getPostTable(): Flow<PostTable> = postTable
 
-    override suspend fun addPost(post: Post) {
-        guestSignIn.signInIfSignedOut()
-        posts.document(post.id).set(PostDocument.fieldsOf(post)).await()
+    private fun postsOf(authors: Set<String>): Flow<PostTable> {
+        if (authors.isEmpty()) {
+            return flowOf(PostTable.EMPTY)
+        }
+
+        val queries = authors.map { uid ->
+            postsOfAuthor(uid)
+        }
+
+        return combine(queries) { pages: Array<List<DocumentSnapshot>> ->
+            pages.flatMap { it }
+                .sortedWith(
+                    compareByDescending<DocumentSnapshot> {
+                        it.getTimestamp(PostDocument.Field.TIMESTAMP.key) ?: Timestamp(0, 0)
+                    }.thenBy { it.id }
+                )
+                .toPostTable()
+        }
     }
 
-    // No guest sign-in: only the post's author may delete it, and the Firestore rules refuse
-    // anyone else, guests included.
+    private fun postsOfAuthor(uid: String): Flow<List<DocumentSnapshot>> =
+        posts.whereEqualTo(PostDocument.Field.AUTHOR_UID.key, uid)
+            .serverSnapshots()
+            .map<QuerySnapshot, QuerySnapshot?> { it }
+            .catch { error ->
+                // Remove this author's posts immediately if their read fails.
+                emit(null)
+                throw error
+            }
+            .retryWithBackoff(TAG, resetsBackoff = { it != null })
+            .map { snapshot -> snapshot?.documents.orEmpty() }
+            .onStart { emit(emptyList()) }
+
+    override suspend fun addPost(post: Post) {
+        guestSignIn.signInIfSignedOut()
+
+        val profile = firestore.collection(ProfileDocument.COLLECTION)
+            .document(post.authorUid)
+
+        firestore.runTransaction { transaction ->
+            val snapshot = transaction.get(profile)
+
+            if (!snapshot.exists()) {
+                transaction.set(
+                    profile,
+                    ProfileDocument.fieldsOf(UserProfile.createDefault(post.authorUid))
+                )
+            }
+
+            transaction.set(
+                posts.document(post.id),
+                PostDocument.fieldsOf(post)
+            )
+        }.await()
+    }
+
     override suspend fun deletePost(postId: String) {
         posts.document(postId).delete().await()
     }

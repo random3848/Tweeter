@@ -4,9 +4,10 @@ import com.google.firebase.FirebaseException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
-import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.QuerySnapshot
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -77,31 +78,37 @@ class FirestoreFollowRepository(
                 }
 
                 if (snapshot != null && !snapshot.metadata.isFromCache) {
-                    val count = snapshot.documents.count { document ->
-                        document.id == userUid
-                    }
-                    trySend(count)
+                    trySend(followedUidsIn(snapshot, followerUid = userUid).size)
                 }
             }
 
         awaitClose { registration.remove() }
     }
 
-    // Each snapshot holds every follower, so only the newest of those not collected yet is kept.
-    override fun observeFollowerUids(followedUid: String): Flow<Set<String>> = callbackFlow {
-        val registration = followersOf(followedUid).addSnapshotListener { snapshot, error ->
-            if (error != null) {
-                close(FollowException(error))
-                return@addSnapshotListener
-            }
+    // Each snapshot holds every follow, so only the newest of those not collected yet is kept.
+    override fun observeFollowedUids(followerUid: String): Flow<Set<String>> = callbackFlow {
+        val registration = firestore
+            .collectionGroup(FOLLOWERS)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(FollowException(error))
+                    return@addSnapshotListener
+                }
 
-            if (snapshot != null) {
-                trySend(snapshot.documents.mapTo(HashSet(), DocumentSnapshot::getId))
+                if (snapshot != null) {
+                    trySend(followedUidsIn(snapshot, followerUid))
+                }
             }
-        }
 
         awaitClose { registration.remove() }
     }.conflate()
+
+    // The users [followerUid] follows, among every follow in [follows]: each follow document is
+    // named by its follower, under the followed user's profile.
+    private fun followedUidsIn(follows: QuerySnapshot, followerUid: String): Set<String> =
+        follows.documents
+            .filter { document -> document.id == followerUid }
+            .mapNotNullTo(HashSet()) { document -> document.reference.parent.parent?.id }
 
     override suspend fun follow(userUid: String) {
         try {
@@ -113,9 +120,34 @@ class FirestoreFollowRepository(
 
     private suspend fun createRelationship(userUid: String) {
         val followerUid = registeredFollowerUid(userUid)
-        relationship(followerUid, userUid)
-            .set(emptyMap<String, Any>())
-            .await()
+        val profile = firestore.collection(ProfileDocument.COLLECTION).document(userUid)
+        val follower = relationship(followerUid, userUid)
+        val request = profile.collection("followRequests").document(followerUid)
+
+        firestore.runTransaction { transaction ->
+            val owner = transaction.get(profile)
+            val accepted = transaction.get(follower)
+
+            if (!accepted.exists()) {
+                if (owner.getBoolean("isPrivate") == true) {
+                    // Private account: create a request, not a follower.
+                    transaction.set(
+                        request,
+                        mapOf(
+                            "requesterUid" to followerUid,
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                } else {
+                    // Public account: follow immediately.
+                    transaction.set(
+                        follower,
+                        mapOf("followerUid" to followerUid)
+                    )
+                    transaction.delete(request)
+                }
+            }
+        }.await()
     }
 
     override suspend fun unfollow(userUid: String) {
