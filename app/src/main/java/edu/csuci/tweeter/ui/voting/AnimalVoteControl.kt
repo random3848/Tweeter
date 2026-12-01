@@ -29,8 +29,7 @@ import androidx.compose.ui.unit.dp
 import edu.csuci.tweeter.R
 import edu.csuci.tweeter.data.FULL_AGREEMENT
 import edu.csuci.tweeter.data.PostBallot
-import edu.csuci.tweeter.ui.theme.AGREED_GREEN
-import edu.csuci.tweeter.ui.theme.DISPUTED_YELLOW
+import edu.csuci.tweeter.ui.theme.LocalVoteColors
 
 /**
  * A post's animal name control, `[ name | ↑ | ↓ ]`: the animal the post shows, green while every
@@ -122,10 +121,11 @@ private fun AnimalName(
     } else {
         R.string.animal_vote_open_votes
     }
+    val voteColors = LocalVoteColors.current
     Text(
         text = name,
         style = MaterialTheme.typography.labelLarge,
-        color = if (isAgreed) AGREED_GREEN else DISPUTED_YELLOW,
+        color = if (isAgreed) voteColors.agreed else voteColors.disputed,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier

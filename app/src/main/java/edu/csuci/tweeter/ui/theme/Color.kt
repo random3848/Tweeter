@@ -35,8 +35,8 @@ val ACCENT_RED = Color(0xFFE2412D)
 /** Destructive actions such as "Log out", and errors. */
 val ERROR_RED = Color(0xFFC42F1D)
 
-// No Material color role stands for how far votes agree, so screens use these directly. Both are
-// dark enough to read as text on white.
+// No Material color role stands for how far votes agree, so TweeterTheme provides these as
+// VoteColors. Both are dark enough to read as text on white.
 
 /** An animal name every vote on a post agrees with. */
 val AGREED_GREEN = Color(0xFF2E7D32)
@@ -66,3 +66,9 @@ val DARK_DIVIDER_GRAY = Color(0xFF1B2A31)
 
 /** Lighter ERROR_RED for contrast on dark. */
 val DARK_ERROR_RED = Color(0xFFFF6B5A)
+
+/** AGREED_GREEN for dark mode, light enough to read as text on DARK_SURFACE. */
+val DARK_AGREED_GREEN = Color(0xFF81C784)
+
+/** DISPUTED_YELLOW for dark mode, light enough to read as text on DARK_SURFACE. */
+val DARK_DISPUTED_YELLOW = Color(0xFFFFD54F)
