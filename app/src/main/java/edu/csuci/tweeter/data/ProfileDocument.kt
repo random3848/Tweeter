@@ -19,7 +19,10 @@ object ProfileDocument {
         BIO("bio"),
 
         /** Where the user's photo is. */
-        PHOTO_URL("photoUrl")
+        PHOTO_URL("photoUrl"),
+
+        /** Whether new followers require approval. */
+        IS_PRIVATE("isPrivate")
     }
 
     /** Returns the fields to store for [profile]; its [UserProfile.uid] is the document ID. */
@@ -49,7 +52,8 @@ object ProfileDocument {
                 ?.takeIf { it.isNotBlank() } ?:
                 default.displayName,
             bio = fields[Field.BIO.ordinal] as? String ?: default.bio,
-            photoUrl = fields[Field.PHOTO_URL.ordinal] as? String ?: default.photoUrl
+            photoUrl = fields[Field.PHOTO_URL.ordinal] as? String ?: default.photoUrl,
+            isPrivate = fields.getOrNull(Field.IS_PRIVATE.ordinal) as? Boolean ?: false
         )
     }
 }
