@@ -267,4 +267,10 @@
     <string name="profile_private_title">This account is private</string>
     <string name="profile_private_message">Only approved followers can see their posts.</string>
 
+    <string name="comments_delete">Delete comment</string>
+    <string name="comments_delete_title">Delete comment?</string>
+    <string name="comments_delete_message">This comment will be permanently removed.</string>
+    <string name="comments_delete_confirm">Delete</string>
+    <string name="comments_delete_cancel">Cancel</string>
+    <string name="comments_delete_failed">Could not delete the comment. Please try again.</string>
 </resources>

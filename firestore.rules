@@ -185,7 +185,9 @@ service cloud.firestore {
       // Posts can't be edited yet; liking one is the only change, which adds or takes
       // one from its like count, in the same batch as the user's like (see /users/{uid}/likes).
      // Likes and new comments must update their counters with the related document.
+     // Likes, new comments and deleted comments update their related counters.
      allow update: if isLoggedIn()
+                   && canReadAuthor(resource.data.authorUid)
                    && (
                      (
                        request.resource.data.diff(resource.data).affectedKeys()
@@ -196,6 +198,11 @@ service cloud.firestore {
                        request.resource.data.diff(resource.data).affectedKeys()
                          .hasOnly(['commentCount', 'lastCommentId'])
                        && isAddingComment(postId)
+                     )
+                     || (
+                       request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['commentCount', 'lastDeletedCommentId'])
+                       && isDeletingComment(postId)
                      )
                    );
 
@@ -251,6 +258,10 @@ service cloud.firestore {
                      && request.resource.data.timestamp == request.time
                      && exists(/databases/$(database)/documents/posts/$(postId))
                      && commentUpdatesCount(postId, commentId);
+                     allow delete: if isLoggedIn()
+                                   && canReadPost(postId)
+                                   && resource.data.authorUid == request.auth.uid
+                                   && commentDeletionUpdatesCount(postId, commentId);
       }
       function isAddingComment(postId) {
         let commentId = request.resource.data.get('lastCommentId', '');
@@ -276,6 +287,37 @@ service cloud.firestore {
         return after.data.commentCount is int
             && after.data.commentCount == before.data.get('commentCount', 0) + 1
             && after.data.lastCommentId == commentId;
+      }
+      function isDeletingComment(postId) {
+        let commentId = request.resource.data.get('lastDeletedCommentId', '');
+        let commentPath =
+            /databases/$(database)/documents/posts/$(postId)/comments/$(commentId);
+
+        return commentId is string
+            && commentId.size() > 0
+            && commentId.size() <= 1500
+            && commentId.matches('[^/]+')
+            && resource.data.get('commentCount', 0) is int
+            && resource.data.get('commentCount', 0) > 0
+            && request.resource.data.commentCount is int
+            && request.resource.data.commentCount ==
+                 resource.data.get('commentCount', 0) - 1
+            && exists(commentPath)
+            && !existsAfter(commentPath)
+            && get(commentPath).data.authorUid == request.auth.uid;
+      }
+
+      function commentDeletionUpdatesCount(postId, commentId) {
+        let postPath = /databases/$(database)/documents/posts/$(postId);
+        let before = get(postPath);
+        let after = getAfter(postPath);
+
+        return before.data.get('commentCount', 0) is int
+            && before.data.get('commentCount', 0) > 0
+            && after.data.commentCount is int
+            && after.data.commentCount ==
+                 before.data.get('commentCount', 0) - 1
+            && after.data.lastDeletedCommentId == commentId;
       }
 
       function isLiking(postId) {
