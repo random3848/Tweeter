@@ -98,7 +98,7 @@ class INaturalistAnimalRepositoryTest {
 
         assertEquals(
             listOf("Island Fox", "Variable Flying-fox", "Dusky Flying Fox"),
-            repository.searchAnimals("island fox")
+            repository.searchAnimals("island fox").map { it.name }
         )
     }
 
@@ -106,7 +106,7 @@ class INaturalistAnimalRepositoryTest {
     fun searchAnimals_animalWithoutCommonName_returnsScientificName() = runBlocking {
         server.enqueue(jsonResponse(autocompleteOf(taxon(id = 1, scientificName = "Urocyon"))))
 
-        assertEquals(listOf("Urocyon"), repository.searchAnimals("urocyon"))
+        assertEquals(listOf("Urocyon"), repository.searchAnimals("urocyon").map { it.name })
     }
 
     @Test
@@ -124,12 +124,17 @@ class INaturalistAnimalRepositoryTest {
             )
         )
 
-        assertEquals(listOf("Western Gull"), repository.searchAnimals("western gull"))
+        assertEquals(
+            listOf("Western Gull"),
+            repository.searchAnimals("western gull").map {
+                it.name
+            }
+        )
     }
 
     @Test
     fun searchAnimals_blankQuery_findsNothingWithoutAsking() = runBlocking {
-        assertEquals(emptyList<String>(), repository.searchAnimals("  "))
+        assertEquals(emptyList<AnimalSuggestion>(), repository.searchAnimals("  "))
         assertEquals(0, server.requestCount)
     }
 

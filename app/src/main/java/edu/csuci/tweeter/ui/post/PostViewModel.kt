@@ -238,7 +238,12 @@ class PostViewModel(
      * [location] by the logged-in user, then forgets the photo. Ignored while one runs, or while
      * [photoUri] or [location] is null. Fails if nobody is logged in.
      */
-    fun uploadPhoto(caption: String, animalType: String, confidence: Int?) {
+    fun uploadPhoto(
+        caption: String,
+        animalType: String,
+        confidence: Int?,
+        iconicTaxonName: String
+    ) {
         val uri = photo.uri
         val point = location?.point
         if (isUploading || uri == null || point == null) {
@@ -258,7 +263,15 @@ class PostViewModel(
                     },
                     addPost = { uploadedUrl, author ->
                         postRepository.addPost(
-                            newPost(uploadedUrl, point, author, caption, animalType, confidence)
+                            newPost(
+                                uploadedUrl,
+                                point,
+                                author,
+                                caption,
+                                animalType,
+                                confidence,
+                                iconicTaxonName
+                            )
                         )
                     }
                 )
@@ -303,7 +316,8 @@ class PostViewModel(
         author: UserProfile,
         caption: String,
         animalType: String,
-        confidence: Int?
+        confidence: Int?,
+        iconicTaxonName: String
     ): Post = Post(
         id = UUID.randomUUID().toString(),
         authorUid = author.uid,
@@ -321,7 +335,8 @@ class PostViewModel(
         // Firestore replaces this with the time it receives the post.
         timestamp = Instant.now(),
         animalType = animalType,
-        confidence = confidence
+        confidence = confidence,
+        iconicTaxonName = iconicTaxonName
     )
 
     /** Creates ViewModels using the app's shared repositories. */

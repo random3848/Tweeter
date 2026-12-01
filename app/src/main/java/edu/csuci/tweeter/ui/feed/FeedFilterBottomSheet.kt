@@ -1,5 +1,6 @@
 package edu.csuci.tweeter.ui.feed
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -18,7 +19,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,24 +29,35 @@ import androidx.compose.ui.unit.dp
 import edu.csuci.tweeter.R
 import edu.csuci.tweeter.data.PostCategory
 
+// Keeps the picks across rotation as the categories' names.
+private val CategoriesSaver = listSaver<Set<PostCategory>, String>(
+    save = { categories -> categories.map(PostCategory::name) },
+    restore = { names -> names.map(PostCategory::valueOf).toSet() }
+)
+
 /**
  * A modal bottom sheet for filtering posts by category and location distance.
  *
- * @param currentFilters The currently active filters.
- * @param onApply Called when the user applies new filters.
- * @param onDismiss Called when the sheet is dismissed.
+ * @param currentFilters The currently active filters, which the picks start as.
+ * @param canFilterByDistance Whether the user's location is known: if not, only "anywhere" can
+ *     be picked, and the sheet says why.
+ * @param onApply Called when the user applies their picks. The caller closes the sheet.
+ * @param onDismiss Called when the sheet is dismissed without applying.
  * @param sheetState The state of the bottom sheet.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FeedFilterBottomSheet(
     currentFilters: FeedFilterState,
+    canFilterByDistance: Boolean,
     onApply: (Set<PostCategory>, DistanceFilter) -> Unit,
     onDismiss: () -> Unit,
     sheetState: SheetState
 ) {
-    var selectedCategories by remember { mutableStateOf(currentFilters.categories) }
-    var selectedDistance by remember { mutableStateOf(currentFilters.distanceFilter) }
+    var selectedCategories by rememberSaveable(stateSaver = CategoriesSaver) {
+        mutableStateOf(currentFilters.categories)
+    }
+    var selectedDistance by rememberSaveable { mutableStateOf(currentFilters.distanceFilter) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -60,83 +73,107 @@ internal fun FeedFilterBottomSheet(
         ) {
             Text(
                 text = stringResource(R.string.filter_sheet_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.titleLarge
             )
-
-            // Category Section
-            Text(
-                text = stringResource(R.string.filter_category_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                for (category in PostCategory.entries) {
-                    val isSelected = category in selectedCategories
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = {
-                            selectedCategories = if (isSelected) {
-                                selectedCategories - category
-                            } else {
-                                selectedCategories + category
-                            }
-                        },
-                        label = { Text(stringResource(category.labelRes)) }
-                    )
-                }
-            }
-
-            // Location Distance Section
-            Text(
-                text = stringResource(R.string.filter_location_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                for (distance in DistanceFilter.entries) {
-                    val isSelected = distance == selectedDistance
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { selectedDistance = distance },
-                        label = { Text(stringResource(distance.labelRes)) }
-                    )
-                }
-            }
-
-            // Action Buttons
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(
-                    onClick = {
-                        selectedCategories = emptySet()
-                        selectedDistance = DistanceFilter.ANYWHERE
+            CategoryChips(
+                selected = selectedCategories,
+                onToggle = { category ->
+                    selectedCategories = if (category in selectedCategories) {
+                        selectedCategories - category
+                    } else {
+                        selectedCategories + category
                     }
-                ) {
-                    Text(stringResource(R.string.filter_clear_all))
                 }
-                Button(
-                    onClick = {
-                        onApply(selectedCategories, selectedDistance)
-                        onDismiss()
-                    }
-                ) {
-                    Text(stringResource(R.string.filter_apply))
-                }
+            )
+            DistanceChips(
+                selected = selectedDistance,
+                isLocationKnown = canFilterByDistance,
+                onSelect = { selectedDistance = it }
+            )
+            FilterButtons(
+                onClearAll = {
+                    selectedCategories = emptySet()
+                    selectedDistance = DistanceFilter.ANYWHERE
+                },
+                onApply = { onApply(selectedCategories, selectedDistance) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(@StringRes title: Int) {
+    Text(text = stringResource(title), style = MaterialTheme.typography.titleMedium)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CategoryChips(selected: Set<PostCategory>, onToggle: (PostCategory) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        SectionTitle(R.string.filter_category_title)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            for (category in PostCategory.entries) {
+                FilterChip(
+                    selected = category in selected,
+                    onClick = { onToggle(category) },
+                    label = { Text(stringResource(category.labelRes)) }
+                )
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DistanceChips(
+    selected: DistanceFilter,
+    isLocationKnown: Boolean,
+    onSelect: (DistanceFilter) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        SectionTitle(R.string.filter_location_title)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            for (distance in DistanceFilter.entries) {
+                FilterChip(
+                    selected = distance == selected,
+                    onClick = { onSelect(distance) },
+                    enabled = isLocationKnown || distance == DistanceFilter.ANYWHERE,
+                    label = { Text(stringResource(distance.labelRes)) }
+                )
+            }
+        }
+        if (!isLocationKnown) {
+            Text(
+                text = stringResource(R.string.filter_location_unavailable),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun FilterButtons(onClearAll: () -> Unit, onApply: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TextButton(onClick = onClearAll) {
+            Text(stringResource(R.string.filter_clear_all))
+        }
+        Button(onClick = onApply) {
+            Text(stringResource(R.string.filter_apply))
         }
     }
 }

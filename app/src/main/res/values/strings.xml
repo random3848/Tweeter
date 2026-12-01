@@ -65,11 +65,15 @@
     <string name="feed_order_top">Top</string>
     <string name="feed_following">Following</string>
     <string name="category_birds">Birds</string>
-    <string name="category_insects">Insects</string>
+    <string name="category_mammals">Mammals</string>
+    <string name="category_reptiles">Reptiles</string>
+    <string name="category_amphibians">Amphibians</string>
     <string name="category_fish">Fish</string>
-    <string name="category_plants">Plants</string>
-    <string name="category_fungi">Fungi</string>
+    <string name="category_insects">Insects</string>
+    <string name="category_arachnids">Arachnids</string>
+    <string name="category_mollusks">Mollusks</string>
     <string name="category_animals">Animals</string>
+    <string name="filter_location_unavailable">Turn on location to filter by distance.</string>
     <string name="feed_filter">Filter</string>
     <string name="feed_filter_count">Filter · %d</string>
     <string name="filter_sheet_title">Filter posts</string>
@@ -82,6 +86,7 @@
     <string name="filter_clear_all">Clear all</string>
     <string name="filter_apply">Apply</string>
     <string name="feed_filtered_empty_message">No posts match the selected filters.</string>
+    <string name="feed_filtered_empty_no_location">No posts match. Distance filtering needs location turned on.</string>
     <string name="feed_clear_filters">Clear filters</string>
     <string name="feed_following_empty">No posts from people you follow yet.</string>
     <string name="feed_following_unknown">Could not load who you follow.</string>

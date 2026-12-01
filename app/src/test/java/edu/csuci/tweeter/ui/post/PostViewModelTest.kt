@@ -167,7 +167,12 @@ class PostViewModelTest {
         val viewModel = createViewModel(photoRepository = UploadingPhotoRepository())
         takeCameraPhoto(viewModel)
         viewModel.pickLocation(PICKED_POINT)
-        viewModel.uploadPhoto(caption = "", animalType = "", confidence = null)
+        viewModel.uploadPhoto(
+            caption = "",
+            animalType = "",
+            confidence = null,
+            iconicTaxonName = ""
+        )
 
         viewModel.choosePhoto(CAMERA_ROLL_URI)
 
@@ -200,7 +205,12 @@ class PostViewModelTest {
         val viewModel = createViewModel(photoRepository = SlowPhotoRepository())
         val cameraUri = takeCameraPhoto(viewModel)
         viewModel.pickLocation(PICKED_POINT)
-        viewModel.uploadPhoto(caption = "", animalType = "", confidence = null)
+        viewModel.uploadPhoto(
+            caption = "",
+            animalType = "",
+            confidence = null,
+            iconicTaxonName = ""
+        )
 
         viewModel.retakePhoto()
 
@@ -269,7 +279,12 @@ class PostViewModelTest {
         val viewModel = createViewModel(photoRepository = SlowPhotoRepository())
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         viewModel.pickLocation(PICKED_POINT)
-        viewModel.uploadPhoto(caption = "", animalType = "", confidence = null)
+        viewModel.uploadPhoto(
+            caption = "",
+            animalType = "",
+            confidence = null,
+            iconicTaxonName = ""
+        )
 
         viewModel.choosePhoto(OTHER_CAMERA_ROLL_URI)
 
@@ -282,7 +297,12 @@ class PostViewModelTest {
         val cameraUri = takeCameraPhoto(viewModel)
         viewModel.pickLocation(PICKED_POINT)
         val secondFile = startCapture(viewModel)
-        viewModel.uploadPhoto(caption = "", animalType = "", confidence = null)
+        viewModel.uploadPhoto(
+            caption = "",
+            animalType = "",
+            confidence = null,
+            iconicTaxonName = ""
+        )
 
         viewModel.onPhotoCaptured(secondFile)
 
@@ -296,7 +316,12 @@ class PostViewModelTest {
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         viewModel.pickLocation(PICKED_POINT)
 
-        viewModel.uploadPhoto(caption = "", animalType = "", confidence = null)
+        viewModel.uploadPhoto(
+            caption = "",
+            animalType = "",
+            confidence = null,
+            iconicTaxonName = ""
+        )
 
         assertTrue(viewModel.uploadFailed)
         assertFalse(viewModel.isUploading)
@@ -308,7 +333,12 @@ class PostViewModelTest {
         val viewModel = createViewModel(photoRepository = FailingPhotoRepository())
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         viewModel.pickLocation(PICKED_POINT)
-        viewModel.uploadPhoto(caption = "", animalType = "", confidence = null)
+        viewModel.uploadPhoto(
+            caption = "",
+            animalType = "",
+            confidence = null,
+            iconicTaxonName = ""
+        )
 
         viewModel.choosePhoto(OTHER_CAMERA_ROLL_URI)
 
@@ -321,7 +351,12 @@ class PostViewModelTest {
         takeCameraPhoto(viewModel)
         viewModel.pickLocation(PICKED_POINT)
 
-        viewModel.uploadPhoto(caption = "", animalType = "", confidence = null)
+        viewModel.uploadPhoto(
+            caption = "",
+            animalType = "",
+            confidence = null,
+            iconicTaxonName = ""
+        )
 
         assertNull(viewModel.photoUri)
         assertEquals(UPLOADED_URL, viewModel.uploadedPhotoUrl)

@@ -315,4 +315,23 @@ class PostTableTest {
         isLiked = false,
         isBookmarked = false
     )
+
+    @Test
+    fun category_postSavedAsAves_returnsBirds() {
+        val table = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "Aves")))
+        assertEquals(PostCategory.BIRDS, table.category(0))
+    }
+
+    @Test
+    fun category_postWithoutGroup_returnsAnimals() {
+        val table = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "")))
+        assertEquals(PostCategory.ANIMALS, table.category(0))
+    }
+
+    @Test
+    fun holdsSamePosts_differentGroup_returnsFalse() {
+        val table1 = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "Aves")))
+        val table2 = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "Mammalia")))
+        assertFalse(table1.holdsSamePosts(table2))
+    }
 }

@@ -433,9 +433,9 @@ private fun PostDetailsForm(postViewModel: PostViewModel, modifier: Modifier = M
         if (showPostDialog) {
             PostDetailsDialog(
                 onDismiss = { showPostDialog = false },
-                onPost = { caption, animalType, confidence ->
+                onPost = { caption, animalType, confidence, iconicTaxonName ->
                     showPostDialog = false
-                    postViewModel.uploadPhoto(caption, animalType, confidence)
+                    postViewModel.uploadPhoto(caption, animalType, confidence, iconicTaxonName)
                 }
             )
         }
@@ -540,7 +540,7 @@ private fun locationStatus(location: LocationFix?, isLocating: Boolean): String 
 @Composable
 private fun PostDetailsDialog(
     onDismiss: () -> Unit,
-    onPost: (String, String, Int) -> Unit,
+    onPost: (String, String, Int, String) -> Unit,
     animalPicker: AnimalPickerViewModel = viewModel(factory = AnimalPickerViewModel.factory)
 ) {
     var caption by rememberSaveable { mutableStateOf("") }
@@ -575,7 +575,12 @@ private fun PostDetailsDialog(
             Button(
                 enabled = animalPicker.isComplete,
                 onClick = {
-                    onPost(caption, animalPicker.chosenAnimal.orEmpty(), confidence.roundToInt())
+                    onPost(
+                        caption,
+                        animalPicker.chosenAnimal?.name.orEmpty(),
+                        confidence.roundToInt(),
+                        animalPicker.iconicTaxonName
+                    )
                     animalPicker.clear()
                 }
             ) {

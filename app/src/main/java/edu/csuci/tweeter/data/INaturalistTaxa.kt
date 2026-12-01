@@ -33,6 +33,7 @@ internal class INaturalistTaxa(val results: List<Taxon>) {
         @SerialName("preferred_common_name") val commonName: String? = null,
         @SerialName("matched_term") val matchedTerm: String? = null,
         val rank: String? = null,
+        @SerialName("iconic_taxon_name") val iconicTaxonName: String? = null,
         @SerialName("observations_count") val observationCount: Int? = null,
         @SerialName("wikipedia_url") val wikipediaUrl: String? = null,
         @SerialName("wikipedia_summary") val wikipediaSummary: String? = null,

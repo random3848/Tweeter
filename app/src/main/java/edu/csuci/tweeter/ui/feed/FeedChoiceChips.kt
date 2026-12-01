@@ -60,12 +60,7 @@ internal fun FeedChoiceChips(
             leadingIcon = {
                 Icon(
                     painter = painterResource(R.drawable.ic_filter_list),
-                    contentDescription = stringResource(R.string.feed_filter),
-                    tint = if (filterState.isActive) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    }
+                    contentDescription = null
                 )
             },
             label = {

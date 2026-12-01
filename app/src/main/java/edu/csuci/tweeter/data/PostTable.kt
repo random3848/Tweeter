@@ -35,6 +35,7 @@ class PostTable private constructor(
     private val commentCounts: IntArray,
     private val timestampsMillis: LongArray,
     private val animalTypes: Array<String>,
+    private val categories: ByteArray,
     private val confidences: ByteArray
 ) {
     /** The [Post.id] of the post in [row]. */
@@ -75,6 +76,9 @@ class PostTable private constructor(
 
     /** The [Post.animalType] of the post in [row]. */
     fun animalType(row: Int): String = animalTypes[row]
+
+    /** The [PostCategory] of the post in [row], from the animal group it was saved with. */
+    fun category(row: Int): PostCategory = PostCategory.entries[categories[row].toInt()]
 
     /** The [Post.confidence] of the post in [row]. */
     fun confidence(row: Int): Int? = confidences[row].takeIf { it != NO_CONFIDENCE }?.toInt()
@@ -175,6 +179,7 @@ class PostTable private constructor(
             haveSameRows(likeCounts, other.likeCounts) &&
             haveSameRows(commentCounts, other.commentCounts) &&
             haveSameRows(timestampsMillis, other.timestampsMillis) &&
+            haveSameRows(categories, other.categories) &&
             haveSameRows(confidences, other.confidences)
 
     // Each compares the rows 0 until size alone, past which a column can hold anything.
@@ -213,6 +218,9 @@ class PostTable private constructor(
         private val commentCounts = IntArray(capacity)
         private val timestampsMillis = LongArray(capacity)
         private val animalTypes = Array(capacity) { "" }
+
+        private val categories = ByteArray(capacity)
+
         private val confidences = ByteArray(capacity)
 
         /**
@@ -246,6 +254,7 @@ class PostTable private constructor(
             commentCounts = commentCounts,
             timestampsMillis = timestampsMillis,
             animalTypes = animalTypes,
+            categories = categories,
             confidences = confidences
         )
 
@@ -266,6 +275,8 @@ class PostTable private constructor(
             likeCounts[row] = post.likeCount
             commentCounts[row] = post.commentCount
             timestampsMillis[row] = post.timestamp.toEpochMilli()
+            val category = PostCategory.fromIconicTaxonName(post.iconicTaxonName)
+            categories[row] = category.ordinal.toByte()
             // Post keeps confidences from 1 to 5, which a Byte holds, and 0 means none.
             confidences[row] = post.confidence?.toByte() ?: NO_CONFIDENCE
         }

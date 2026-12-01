@@ -211,7 +211,7 @@ service cloud.firestore {
                     && request.resource.data.keys().hasOnly([
                          'authorUid', 'username', 'avatarInitials', 'locationName', 'latitude',
                          'longitude', 'imageUri', 'caption', 'likeCount', 'commentCount',
-                         'timestamp', 'animalType', 'confidence'
+                         'timestamp', 'animalType', 'confidence', 'iconicTaxonName'
                        ])
                     && request.resource.data.keys().hasAll([
                          'authorUid', 'username', 'latitude', 'longitude', 'imageUri', 'timestamp'
@@ -229,6 +229,8 @@ service cloud.firestore {
                     && request.resource.data.imageUri.matches('https://.*')
                     && request.resource.data.get('likeCount', 0) == 0
                     && request.resource.data.get('commentCount', 0) == 0
+                    && request.resource.data.get('iconicTaxonName', '') is string
+                    && request.resource.data.get('iconicTaxonName', '').size() <= 32
                     // Set by Firestore when it receives the post, not by the phone's clock.
                     && request.resource.data.timestamp == request.time;
                     // Only the post's author (not a guest) can delete it.

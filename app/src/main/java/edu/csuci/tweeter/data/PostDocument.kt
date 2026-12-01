@@ -56,7 +56,10 @@ object PostDocument {
         ANIMAL_TYPE("animalType"),
 
         /** How sure the poster is of [ANIMAL_TYPE], 1 to 5. */
-        CONFIDENCE("confidence")
+        CONFIDENCE("confidence"),
+
+        /** The iNaturalist group of [ANIMAL_TYPE], such as "Aves". */
+        ICONIC_TAXON_NAME("iconicTaxonName")
     }
 
     /**
@@ -77,6 +80,9 @@ object PostDocument {
         put(Field.TIMESTAMP.key, FieldValue.serverTimestamp())
         if (post.authorUid.isNotEmpty()) put(Field.AUTHOR_UID.key, post.authorUid)
         post.confidence?.let { put(Field.CONFIDENCE.key, it) }
+        if (post.iconicTaxonName.isNotEmpty()) {
+            put(Field.ICONIC_TAXON_NAME.key, post.iconicTaxonName)
+        }
     }
 
     /**
@@ -116,7 +122,8 @@ object PostDocument {
             timestamp = timestamp.toInstant(),
             animalType = textIn(fields, Field.ANIMAL_TYPE),
             confidence = (fields[Field.CONFIDENCE.ordinal] as? Number)?.toInt()
-                ?.takeIf { it in Post.MIN_CONFIDENCE..Post.MAX_CONFIDENCE }
+                ?.takeIf { it in Post.MIN_CONFIDENCE..Post.MAX_CONFIDENCE },
+            iconicTaxonName = textIn(fields, Field.ICONIC_TAXON_NAME)
         )
     }
 

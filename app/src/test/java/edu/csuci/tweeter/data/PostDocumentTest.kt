@@ -114,6 +114,19 @@ class PostDocumentTest {
         assertNull(PostDocument.toPost(post.id, Field.entries.readFrom(fields)))
     }
 
+    @Test
+    fun fieldsOf_postWithGroup_storesIconicTaxonName() {
+        val fields = PostDocument.fieldsOf(post.copy(iconicTaxonName = "Aves"))
+        assertEquals("Aves", fields["iconicTaxonName"])
+    }
+
+    @Test
+    fun toPost_missingIconicTaxonName_readsEmpty() {
+        val fields = storedFieldsOf(post.copy(iconicTaxonName = "Aves")) - "iconicTaxonName"
+        val result = PostDocument.toPost(post.id, Field.entries.readFrom(fields))
+        assertEquals("", result?.iconicTaxonName)
+    }
+
     // The fields as Firestore stores them, once it has set the timestamp to post.timestamp.
     private fun storedFieldsOf(post: Post): Map<String, Any> =
         PostDocument.fieldsOf(post) + ("timestamp" to Timestamp(post.timestamp))

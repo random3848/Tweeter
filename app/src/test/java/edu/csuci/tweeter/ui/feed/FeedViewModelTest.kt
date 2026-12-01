@@ -2,14 +2,12 @@
 
 package edu.csuci.tweeter.ui.feed
 
-import android.content.ContextWrapper
 import edu.csuci.tweeter.data.AccountRepository
 import edu.csuci.tweeter.data.BookmarkRepository
 import edu.csuci.tweeter.data.FakeAccountRepository
 import edu.csuci.tweeter.data.FakeBookmarkRepository
 import edu.csuci.tweeter.data.FakeFollowRepository
 import edu.csuci.tweeter.data.FakeLikeRepository
-import edu.csuci.tweeter.data.FakeNumberStore
 import edu.csuci.tweeter.data.FakePostLookup
 import edu.csuci.tweeter.data.FakePostRepository
 import edu.csuci.tweeter.data.FakeProfileRepository
@@ -30,9 +28,8 @@ import edu.csuci.tweeter.data.UnsavableBookmarkRepository
 import edu.csuci.tweeter.data.UnsavableLikeRepository
 import edu.csuci.tweeter.data.UserProfile
 import edu.csuci.tweeter.data.assertSamePosts
-import edu.csuci.tweeter.location.DeviceLocationProvider
 import edu.csuci.tweeter.location.GeoPoint
-import edu.csuci.tweeter.location.LastLocationStore
+import edu.csuci.tweeter.location.RoughLocationSource
 import edu.csuci.tweeter.ui.navigation.ShowPostRequest
 import java.time.Clock
 import java.time.Duration
@@ -142,15 +139,26 @@ class FeedViewModelTest {
 
     @Test
     fun applyFilters_filtersPostsByCategory() = runTest {
-        val birdPost = SAMPLE_POSTS[0].copy(id = "bird", animalType = "Bald Eagle")
-        val plantPost = SAMPLE_POSTS[1].copy(id = "plant", animalType = "Coast Live Oak")
+        val birdPost = SAMPLE_POSTS[0].copy(
+            id = "bird",
+            animalType = "Bald Eagle",
+            iconicTaxonName = "Aves"
+        )
+        val plantPost = SAMPLE_POSTS[1].copy(
+            id = "plant",
+            animalType = "Coast Live Oak",
+            iconicTaxonName = ""
+        )
         val repository = FakePostRepository(listOf(birdPost, plantPost))
         val viewModel = collectedFeedViewModel(repository)
 
         viewModel.applyFilters(setOf(PostCategory.BIRDS), DistanceFilter.ANYWHERE)
 
-        assertEquals(1, viewModel.uiState.value.posts.size)
-        assertEquals("bird", viewModel.uiState.value.posts.id(0))
+        assertEquals(1, viewModel.uiState.value.listedPosts.rows.size)
+        assertEquals(
+            "bird",
+            viewModel.uiState.value.posts.id(viewModel.uiState.value.listedPosts.rows[0])
+        )
     }
 
     @Test
@@ -158,18 +166,22 @@ class FeedViewModelTest {
         val birdPost = SAMPLE_POSTS[0].copy(
             id = "bird",
             animalType = "Bald Eagle",
-            commentCount = 5
+            commentCount = 5,
+            iconicTaxonName = "Aves"
         )
         val repository = FakePostRepository(listOf(birdPost))
         val viewModel = collectedFeedViewModel(repository)
 
         viewModel.applyFilters(setOf(PostCategory.BIRDS), DistanceFilter.ANYWHERE)
 
-        assertEquals(5, viewModel.uiState.value.posts.commentCount(0))
+        assertEquals(
+            5,
+            viewModel.uiState.value.posts.commentCount(viewModel.uiState.value.listedPosts.rows[0])
+        )
     }
 
     @Test
-    fun applyFilters_distanceFilterWithoutLocation_recomputesWhenLocationArrives() = runTest {
+    fun distanceFilter_withoutLocation_keepsAllPosts() = runTest {
         val campus = GeoPoint(34.1626, -119.0434)
         val laCityHall = GeoPoint(34.0537, -118.2428)
         val nearPost = SAMPLE_POSTS[0].copy(
@@ -183,32 +195,53 @@ class FeedViewModelTest {
             longitude = laCityHall.longitude
         )
         val repository = FakePostRepository(listOf(nearPost, farPost))
-        val numbers = FakeNumberStore()
-        val lastLocationStore = LastLocationStore(numbers)
-        val fakeLocationProvider = FakeDeviceLocationProvider(lastLocationStore, campus)
         val viewModel = collectedFeedViewModel(
             repository = repository,
-            lastLocationStore = lastLocationStore,
-            deviceLocationProvider = fakeLocationProvider
+            roughLocationSource = RoughLocationSource { null }
         )
 
         viewModel.applyFilters(emptySet(), DistanceFilter.FIVE_MILES)
 
-        assertEquals(1, viewModel.uiState.value.posts.size)
-        assertEquals("near", viewModel.uiState.value.posts.id(0))
+        assertEquals(2, viewModel.uiState.value.listedPosts.rows.size)
+    }
+
+    @Test
+    fun showInFeedRequest_postHiddenByFilter_clearsFiltersAndShowsPost() = runTest {
+        val birdPost = SAMPLE_POSTS[0].copy(id = "bird", iconicTaxonName = "Aves")
+        val mammalPost = SAMPLE_POSTS[1].copy(id = "mammal", iconicTaxonName = "Mammalia")
+        val repository = FakePostRepository(listOf(birdPost, mammalPost))
+        val viewModel = collectedFeedViewModel(
+            repository = repository,
+            roughLocationSource = RoughLocationSource { null }
+        )
+
+        viewModel.applyFilters(setOf(PostCategory.BIRDS), DistanceFilter.ANYWHERE)
+        showInFeedRequest.send("mammal")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(0, viewModel.uiState.value.filterState.activeCount)
+        assertEquals("mammal", viewModel.uiState.value.postIdToShow())
     }
 
     @Test
     fun clearFilters_resetsPosts() = runTest {
-        val birdPost = SAMPLE_POSTS[0].copy(id = "bird", animalType = "Bald Eagle")
-        val plantPost = SAMPLE_POSTS[1].copy(id = "plant", animalType = "Coast Live Oak")
+        val birdPost = SAMPLE_POSTS[0].copy(
+            id = "bird",
+            animalType = "Bald Eagle",
+            iconicTaxonName = "Aves"
+        )
+        val plantPost = SAMPLE_POSTS[1].copy(
+            id = "plant",
+            animalType = "Coast Live Oak",
+            iconicTaxonName = ""
+        )
         val repository = FakePostRepository(listOf(birdPost, plantPost))
         val viewModel = collectedFeedViewModel(repository)
 
         viewModel.applyFilters(setOf(PostCategory.BIRDS), DistanceFilter.ANYWHERE)
         viewModel.clearFilters()
 
-        assertEquals(2, viewModel.uiState.value.posts.size)
+        assertEquals(2, viewModel.uiState.value.listedPosts.rows.size)
     }
 
     @Test
@@ -745,8 +778,7 @@ class FeedViewModelTest {
         bookmarks: BookmarkRepository = FakeBookmarkRepository(),
         postLookup: PostLookup = FakePostLookup(SAMPLE_POSTS),
         profiles: ProfileRepository = FakeProfileRepository(),
-        lastLocationStore: LastLocationStore? = null,
-        deviceLocationProvider: DeviceLocationProvider? = null
+        roughLocationSource: RoughLocationSource = RoughLocationSource { null }
     ): FeedViewModel = FeedViewModel(
         postRepository = repository,
         postLiker = PostLiker(likes),
@@ -763,8 +795,7 @@ class FeedViewModelTest {
         showInFeedRequest = showInFeedRequest,
         postLookup = postLookup,
         showOnMapRequest = showOnMapRequest,
-        lastLocationStore = lastLocationStore,
-        deviceLocationProvider = deviceLocationProvider,
+        roughLocationSource = roughLocationSource,
         postsDispatcher = postsDispatcher,
         clock = clock,
         sharing = SharingStarted.WhileSubscribed()
@@ -780,8 +811,7 @@ class FeedViewModelTest {
         bookmarks: BookmarkRepository = FakeBookmarkRepository(),
         postLookup: PostLookup = FakePostLookup(SAMPLE_POSTS),
         profiles: ProfileRepository = FakeProfileRepository(),
-        lastLocationStore: LastLocationStore? = null,
-        deviceLocationProvider: DeviceLocationProvider? = null
+        roughLocationSource: RoughLocationSource = RoughLocationSource { null }
     ): FeedViewModel {
         val viewModel = feedViewModel(
             repository,
@@ -792,8 +822,7 @@ class FeedViewModelTest {
             bookmarks = bookmarks,
             postLookup = postLookup,
             profiles = profiles,
-            lastLocationStore = lastLocationStore,
-            deviceLocationProvider = deviceLocationProvider
+            roughLocationSource = roughLocationSource
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
@@ -871,14 +900,5 @@ class FeedViewModelTest {
     // A repository whose profiles never arrive, like a listener the server hasn't answered yet.
     private class ProfilelessProfileRepository : ProfileRepository by FakeProfileRepository() {
         override fun getProfiles(): Flow<List<UserProfile>> = flow { awaitCancellation() }
-    }
-
-    private class FakeDeviceLocationProvider(
-        private val lastLocationStore: LastLocationStore,
-        private val locationToSave: GeoPoint
-    ) : DeviceLocationProvider(ContextWrapper(null), lastLocationStore) {
-        override suspend fun saveRoughLocation() {
-            lastLocationStore.save(locationToSave)
-        }
     }
 }

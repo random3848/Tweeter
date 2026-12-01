@@ -104,8 +104,16 @@ fun FeedScreen(
             val isFilteredEmpty =
                 uiState.filterState.isActive && uiState.listedPosts.rows.isEmpty() && !isLoading
             if (isFilteredEmpty) {
+                val filteredEmptyMessageRes =
+                    if (uiState.filterState.distanceFilter != DistanceFilter.ANYWHERE &&
+                        !uiState.canFilterByDistance
+                    ) {
+                        R.string.feed_filtered_empty_no_location
+                    } else {
+                        R.string.feed_filtered_empty_message
+                    }
                 CenteredMessage(
-                    text = stringResource(R.string.feed_filtered_empty_message),
+                    text = stringResource(filteredEmptyMessageRes),
                     modifier = bodyModifier
                 ) {
                     TextButton(onClick = feedViewModel::clearFilters) {
@@ -165,6 +173,7 @@ fun FeedScreen(
     if (showFilterSheet) {
         FeedFilterBottomSheet(
             currentFilters = uiState.filterState,
+            canFilterByDistance = uiState.canFilterByDistance,
             onApply = { categories, distance ->
                 feedViewModel.applyFilters(categories, distance)
                 showFilterSheet = false

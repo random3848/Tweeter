@@ -27,22 +27,30 @@ class INaturalistAnimalRepositoryLearningTest {
 
     @Test
     fun searchAnimals_findsAnimalsByCommonName() = runBlocking {
-        assertTrue("Island Fox" in repository.searchAnimals("island fox"))
+        assertTrue(repository.searchAnimals("island fox").any { it.name == "Island Fox" })
     }
 
     @Test
     fun searchAnimals_leavesOutPlants() = runBlocking {
-        val names = repository.searchAnimals("coast live oak")
+        val suggestions = repository.searchAnimals("coast live oak")
 
-        assertFalse(names.any { it.equals("Coast Live Oak", ignoreCase = true) })
+        assertFalse(suggestions.any { it.name.equals("Coast Live Oak", ignoreCase = true) })
     }
 
     @Test
     fun searchAnimals_leavesOutGroups() = runBlocking {
-        val names = repository.searchAnimals("humming")
+        val suggestions = repository.searchAnimals("humming")
 
-        assertFalse("Hummingbirds" in names)
-        assertTrue("Anna's Hummingbird" in names)
+        assertFalse(suggestions.any { it.name == "Hummingbirds" })
+        assertTrue(suggestions.any { it.name == "Anna's Hummingbird" })
+    }
+
+    @Test
+    fun searchAnimals_birdReturnsAvesIconicTaxonName() = runBlocking {
+        val suggestions = repository.searchAnimals("hummingbird")
+        val bird =
+            checkNotNull(suggestions.find { it.name.contains("Hummingbird", ignoreCase = true) })
+        assertEquals("Aves", bird.iconicTaxonName)
     }
 
     @Test

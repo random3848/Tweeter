@@ -5,39 +5,27 @@ import org.junit.Test
 
 class PostCategoryTest {
     @Test
-    fun inferFor_birds() {
-        assertEquals(PostCategory.BIRDS, PostCategory.inferFor("Bald Eagle"))
-        assertEquals(PostCategory.BIRDS, PostCategory.inferFor("Anna's Hummingbird"))
-        assertEquals(PostCategory.BIRDS, PostCategory.inferFor("Brown pelican"))
+    fun fromIconicTaxonName_aves_returnsBirds() {
+        assertEquals(PostCategory.BIRDS, PostCategory.fromIconicTaxonName("Aves"))
     }
 
     @Test
-    fun inferFor_insects() {
-        assertEquals(PostCategory.INSECTS, PostCategory.inferFor("Orb weaver"))
-        assertEquals(PostCategory.INSECTS, PostCategory.inferFor("Monarch Butterfly"))
+    fun fromIconicTaxonName_insecta_returnsInsects() {
+        assertEquals(PostCategory.INSECTS, PostCategory.fromIconicTaxonName("Insecta"))
     }
 
     @Test
-    fun inferFor_fish() {
-        assertEquals(PostCategory.FISH, PostCategory.inferFor("Rainbow Trout"))
-        assertEquals(PostCategory.FISH, PostCategory.inferFor("Great White Shark"))
+    fun fromIconicTaxonName_arachnida_returnsArachnids() {
+        assertEquals(PostCategory.ARACHNIDS, PostCategory.fromIconicTaxonName("Arachnida"))
     }
 
     @Test
-    fun inferFor_plants() {
-        assertEquals(PostCategory.PLANTS, PostCategory.inferFor("Coast Live Oak"))
-        assertEquals(PostCategory.PLANTS, PostCategory.inferFor("Pine Tree"))
+    fun fromIconicTaxonName_animalia_returnsAnimals() {
+        assertEquals(PostCategory.ANIMALS, PostCategory.fromIconicTaxonName("Animalia"))
     }
 
     @Test
-    fun inferFor_fungi() {
-        assertEquals(PostCategory.FUNGI, PostCategory.inferFor("Fly Agaric Mushroom"))
-    }
-
-    @Test
-    fun inferFor_animalsDefault() {
-        assertEquals(PostCategory.ANIMALS, PostCategory.inferFor("Island Fox"))
-        assertEquals(PostCategory.ANIMALS, PostCategory.inferFor("Coyote"))
-        assertEquals(PostCategory.ANIMALS, PostCategory.inferFor("Elephant"))
+    fun fromIconicTaxonName_null_returnsAnimals() {
+        assertEquals(PostCategory.ANIMALS, PostCategory.fromIconicTaxonName(null))
     }
 }

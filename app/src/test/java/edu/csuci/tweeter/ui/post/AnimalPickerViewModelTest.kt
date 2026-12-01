@@ -3,6 +3,7 @@ package edu.csuci.tweeter.ui.post
 import edu.csuci.tweeter.data.Animal
 import edu.csuci.tweeter.data.AnimalLookupException
 import edu.csuci.tweeter.data.AnimalRepository
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.data.FakeAnimalRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +42,7 @@ class AnimalPickerViewModelTest {
         val viewModel = createViewModel()
 
         assertEquals("", viewModel.query)
-        assertEquals(emptyList<String>(), viewModel.suggestions)
+        assertEquals(emptyList<AnimalSuggestion>(), viewModel.suggestions)
         assertTrue(viewModel.isComplete)
     }
 
@@ -51,7 +52,13 @@ class AnimalPickerViewModelTest {
 
         viewModel.typeQuery("hawk")
 
-        assertEquals(listOf("Hawk moth", "Red-tailed hawk"), viewModel.suggestions)
+        assertEquals(
+            listOf(
+                AnimalSuggestion("Hawk moth", ""),
+                AnimalSuggestion("Red-tailed hawk", "Aves")
+            ),
+            viewModel.suggestions
+        )
     }
 
     @Test
@@ -70,7 +77,7 @@ class AnimalPickerViewModelTest {
 
         viewModel.typeQuery(" ")
 
-        assertEquals(emptyList<String>(), viewModel.suggestions)
+        assertEquals(emptyList<AnimalSuggestion>(), viewModel.suggestions)
         assertTrue(viewModel.isComplete)
     }
 
@@ -81,7 +88,7 @@ class AnimalPickerViewModelTest {
 
         viewModel.updateQuery("")
 
-        assertEquals(emptyList<String>(), viewModel.suggestions)
+        assertEquals(emptyList<AnimalSuggestion>(), viewModel.suggestions)
     }
 
     @Test
@@ -98,19 +105,20 @@ class AnimalPickerViewModelTest {
     fun chooseAnimal_fillsFieldAndHidesSuggestions() {
         val viewModel = createViewModel()
         viewModel.typeQuery("fox")
+        val suggestion = AnimalSuggestion("Island fox", "Mammalia")
 
-        viewModel.chooseAnimal("Island fox")
+        viewModel.chooseAnimal(suggestion)
 
         assertEquals("Island fox", viewModel.query)
-        assertEquals("Island fox", viewModel.chosenAnimal)
-        assertEquals(emptyList<String>(), viewModel.suggestions)
+        assertEquals(suggestion, viewModel.chosenAnimal)
+        assertEquals(emptyList<AnimalSuggestion>(), viewModel.suggestions)
         assertTrue(viewModel.isComplete)
     }
 
     @Test
     fun updateQuery_afterChoosing_forgetsChoice() {
         val viewModel = createViewModel()
-        viewModel.chooseAnimal("Island fox")
+        viewModel.chooseAnimal(AnimalSuggestion("Island fox", "Mammalia"))
 
         viewModel.typeQuery("Island fo")
 
@@ -122,13 +130,13 @@ class AnimalPickerViewModelTest {
     fun clear_emptiesField() {
         val viewModel = createViewModel()
         viewModel.typeQuery("fox")
-        viewModel.chooseAnimal("Island fox")
+        viewModel.chooseAnimal(AnimalSuggestion("Island fox", "Mammalia"))
 
         viewModel.clear()
 
         assertEquals("", viewModel.query)
         assertNull(viewModel.chosenAnimal)
-        assertEquals(emptyList<String>(), viewModel.suggestions)
+        assertEquals(emptyList<AnimalSuggestion>(), viewModel.suggestions)
     }
 
     @Test
@@ -138,10 +146,13 @@ class AnimalPickerViewModelTest {
         viewModel.typeQuery("ha")
         viewModel.typeQuery("hawk")
 
-        repository.finish("hawk", listOf("Red-tailed hawk"))
-        repository.finish("ha", listOf("Harbor seal", "Red-tailed hawk"))
+        repository.finish("hawk", listOf(AnimalSuggestion("Red-tailed hawk", "Aves")))
+        repository.finish(
+            "ha",
+            listOf(AnimalSuggestion("Harbor seal", ""), AnimalSuggestion("Red-tailed hawk", "Aves"))
+        )
 
-        assertEquals(listOf("Red-tailed hawk"), viewModel.suggestions)
+        assertEquals(listOf(AnimalSuggestion("Red-tailed hawk", "Aves")), viewModel.suggestions)
     }
 
     @Test
@@ -150,10 +161,10 @@ class AnimalPickerViewModelTest {
         val viewModel = AnimalPickerViewModel(repository)
         viewModel.typeQuery("fox")
 
-        viewModel.chooseAnimal("Island fox")
-        repository.finish("fox", listOf("Island fox"))
+        viewModel.chooseAnimal(AnimalSuggestion("Island fox", ""))
+        repository.finish("fox", listOf(AnimalSuggestion("Island fox", "")))
 
-        assertEquals(emptyList<String>(), viewModel.suggestions)
+        assertEquals(emptyList<AnimalSuggestion>(), viewModel.suggestions)
     }
 
     @Test
@@ -176,7 +187,7 @@ class AnimalPickerViewModelTest {
         viewModel.typeQuery("fox")
 
         assertTrue(viewModel.searchFailed)
-        assertEquals(emptyList<String>(), viewModel.suggestions)
+        assertEquals(emptyList<AnimalSuggestion>(), viewModel.suggestions)
     }
 
     @Test
@@ -211,7 +222,7 @@ class AnimalPickerViewModelTest {
     private class CountingAnimalRepository : AnimalRepository {
         val queries = mutableListOf<String>()
 
-        override suspend fun searchAnimals(query: String): List<String> {
+        override suspend fun searchAnimals(query: String): List<AnimalSuggestion> {
             queries += query
             return emptyList()
         }
@@ -221,7 +232,7 @@ class AnimalPickerViewModelTest {
 
     /** An [AnimalRepository] that can't be reached. */
     private class UnreachableAnimalRepository : AnimalRepository {
-        override suspend fun searchAnimals(query: String): List<String> =
+        override suspend fun searchAnimals(query: String): List<AnimalSuggestion> =
             throw AnimalLookupException("Searching \"$query\" failed")
 
         override suspend fun getAnimal(name: String): Animal? =
@@ -230,13 +241,14 @@ class AnimalPickerViewModelTest {
 
     /** An [AnimalRepository] whose searches each wait until the test finishes them. */
     private class SlowAnimalRepository : AnimalRepository {
-        private val results = mutableMapOf<String, CompletableDeferred<List<String>>>()
+        private val results = mutableMapOf<String, CompletableDeferred<List<AnimalSuggestion>>>()
 
-        override suspend fun searchAnimals(query: String): List<String> = resultFor(query).await()
+        override suspend fun searchAnimals(query: String): List<AnimalSuggestion> =
+            resultFor(query).await()
 
         override suspend fun getAnimal(name: String): Animal? = null
 
-        fun finish(query: String, animals: List<String>) {
+        fun finish(query: String, animals: List<AnimalSuggestion>) {
             resultFor(query).complete(animals)
         }
 

@@ -29,6 +29,8 @@ import java.time.Instant
  * @property animalType The animal identified by the poster; empty when unspecified.
  * @property confidence Identification confidence from [MIN_CONFIDENCE] to [MAX_CONFIDENCE], or
  *     null when unspecified.
+ * @property iconicTaxonName The iNaturalist group of [animalType], such as "Aves", which decides
+ *     its [PostCategory]; empty when unspecified, as for posts shared before it was saved.
  * @throws IllegalArgumentException If [confidence] is outside that range, so that no screen, table
  *     or repository gets a post with one.
  */
@@ -48,7 +50,8 @@ data class Post(
     val isBookmarked: Boolean,
     val timestamp: Instant,
     val animalType: String = "",
-    val confidence: Int? = null
+    val confidence: Int? = null,
+    val iconicTaxonName: String = ""
 ) {
     init {
         require(confidence == null || confidence in MIN_CONFIDENCE..MAX_CONFIDENCE) {

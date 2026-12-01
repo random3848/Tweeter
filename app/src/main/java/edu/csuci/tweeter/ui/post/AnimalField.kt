@@ -56,10 +56,10 @@ fun AnimalField(picker: AnimalPickerViewModel, modifier: Modifier = Modifier) {
             expanded = showsSuggestions,
             onDismissRequest = { isMenuOpen = false }
         ) {
-            picker.suggestions.forEach { animal ->
+            picker.suggestions.forEach { suggestion ->
                 DropdownMenuItem(
-                    text = { Text(animal) },
-                    onClick = { picker.chooseAnimal(animal) },
+                    text = { Text(suggestion.name) },
+                    onClick = { picker.chooseAnimal(suggestion) },
                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
                 )
             }
