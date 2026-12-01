@@ -41,14 +41,27 @@ class FirestoreCommentRepository(private val firestore: FirebaseFirestore) : Com
     }
 
     override suspend fun addComment(postId: String, author: UserProfile, text: String) {
+        val post = firestore.collection(PostDocument.COLLECTION).document(postId)
+        val comment = commentsOf(postId).document()
+
         val fields = mapOf(
             AUTHOR_UID to author.uid,
             USERNAME to author.displayName,
             TEXT to text,
             TIMESTAMP to FieldValue.serverTimestamp()
         )
+
         try {
-            commentsOf(postId).add(fields).await()
+            firestore.runBatch { batch ->
+                batch.set(comment, fields)
+                batch.update(
+                    post,
+                    mapOf(
+                        PostDocument.Field.COMMENT_COUNT.key to FieldValue.increment(1L),
+                        "lastCommentId" to comment.id
+                    )
+                )
+            }.await()
         } catch (error: FirebaseException) {
             throw CommentException(error)
         }
