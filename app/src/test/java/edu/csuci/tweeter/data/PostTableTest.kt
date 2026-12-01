@@ -89,6 +89,20 @@ class PostTableTest {
     }
 
     @Test
+    fun shownConfidence_postShowsPostersAnimal_isPostersConfidence() {
+        val table = tableOfVotes(RACCOON, mapOf(POSSUM to 1), confidence = MOST_CONFIDENT)
+
+        assertEquals(MOST_CONFIDENT, table.shownConfidence(0))
+    }
+
+    @Test
+    fun shownConfidence_votesSwitchedToOtherAnimal_isNull() {
+        val table = tableOfVotes(RACCOON, mapOf(POSSUM to 2), confidence = MOST_CONFIDENT)
+
+        assertNull(table.shownConfidence(0))
+    }
+
+    @Test
     fun voteRound_isPostsVoteRound() {
         val table = PostTable.of(listOf(SAMPLE_POSTS.first().copy(voteRound = VOTE_ROUND)))
 
@@ -337,11 +351,20 @@ class PostTableTest {
         }
     )
 
-    // A table of one post of [posterAnimal] with [voteCounts].
-    private fun tableOfVotes(posterAnimal: String, voteCounts: Map<String, Int>): PostTable =
-        PostTable.of(
-            listOf(SAMPLE_POSTS[0].copy(animalType = posterAnimal, voteCounts = voteCounts))
+    // A table of one post of [posterAnimal] with [voteCounts] and the poster's [confidence].
+    private fun tableOfVotes(
+        posterAnimal: String,
+        voteCounts: Map<String, Int>,
+        confidence: Int? = null
+    ): PostTable = PostTable.of(
+        listOf(
+            SAMPLE_POSTS[0].copy(
+                animalType = posterAnimal,
+                voteCounts = voteCounts,
+                confidence = confidence
+            )
         )
+    )
 
     // A builder holding [post], with room for one more.
     private fun builderWithRoomAfter(post: Post): PostTable.Builder {

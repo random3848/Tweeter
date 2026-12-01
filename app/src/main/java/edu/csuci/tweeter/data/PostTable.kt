@@ -88,6 +88,13 @@ class PostTable private constructor(
     /** The share of the votes on the post in [row] that name its [shownAnimal] ([agreementOf]). */
     fun agreement(row: Int): Double = agreements[row]
 
+    /**
+     * The [confidence] of the post in [row] while it shows the poster's animal, or null once votes
+     * switched it to another animal, which the poster's confidence isn't about.
+     */
+    fun shownConfidence(row: Int): Int? =
+        confidence(row).takeIf { shownAnimals[row] == animalTypes[row] }
+
     /** The [Post.voteRound] of the post in [row]. */
     fun voteRound(row: Int): Int = voteRounds[row]
 
