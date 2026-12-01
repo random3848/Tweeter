@@ -8,6 +8,7 @@ class PostCategoryTest {
     fun inferFor_birds() {
         assertEquals(PostCategory.BIRDS, PostCategory.inferFor("Bald Eagle"))
         assertEquals(PostCategory.BIRDS, PostCategory.inferFor("Anna's Hummingbird"))
+        assertEquals(PostCategory.BIRDS, PostCategory.inferFor("Brown pelican"))
     }
 
     @Test
@@ -37,5 +38,6 @@ class PostCategoryTest {
     fun inferFor_animalsDefault() {
         assertEquals(PostCategory.ANIMALS, PostCategory.inferFor("Island Fox"))
         assertEquals(PostCategory.ANIMALS, PostCategory.inferFor("Coyote"))
+        assertEquals(PostCategory.ANIMALS, PostCategory.inferFor("Elephant"))
     }
 }

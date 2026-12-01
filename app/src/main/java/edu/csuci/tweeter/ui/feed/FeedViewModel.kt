@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What the feed shows: the [choice] in effect, and the [authors] whose posts it shows. */
@@ -181,10 +182,13 @@ class FeedViewModel(
         .map { chosen -> shownChoiceOf(chosen).order }
         .distinctUntilChanged()
 
+    private val locationTrigger = MutableStateFlow(0)
+
     private val filteredPosts: Flow<PostTable> = combine(
         postRepository.getPostTable(),
-        _filterState
-    ) { posts, filters ->
+        _filterState,
+        locationTrigger
+    ) { posts, filters, _ ->
         val userLocation = if (filters.distanceFilter.maxMeters != null &&
             lastLocationStore != null
         ) {
@@ -280,6 +284,7 @@ class FeedViewModel(
         if (distanceFilter != DistanceFilter.ANYWHERE && deviceLocationProvider != null) {
             viewModelScope.launch {
                 deviceLocationProvider.saveRoughLocation()
+                locationTrigger.update { it + 1 }
             }
         }
     }
@@ -407,7 +412,7 @@ class FeedViewModel(
                 imageUri = imageUri(row),
                 caption = caption(row),
                 likeCount = likeCount(row),
-                commentCount = 0,
+                commentCount = commentCount(row),
                 isLiked = false,
                 isBookmarked = false,
                 timestamp = Instant.ofEpochMilli(timestampMillis(row)),

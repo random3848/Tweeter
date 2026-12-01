@@ -29,12 +29,15 @@ private const val ROUGH_LOCATION_TIMEOUT_MILLIS = 10_000L
  *
  * @param context Any context; only its application context is kept.
  */
-class DeviceLocationProvider(context: Context, private val lastLocationStore: LastLocationStore) {
+open class DeviceLocationProvider(
+    context: Context,
+    private val lastLocationStore: LastLocationStore
+) {
     private val appContext = context.applicationContext
-    private val client = LocationServices.getFusedLocationProviderClient(appContext)
+    private val client by lazy { LocationServices.getFusedLocationProviderClient(appContext) }
 
     /** Returns whether the app may request a location fix (fine or coarse). */
-    fun hasPermission(): Boolean = isGranted(Manifest.permission.ACCESS_FINE_LOCATION) ||
+    open fun hasPermission(): Boolean = isGranted(Manifest.permission.ACCESS_FINE_LOCATION) ||
         isGranted(Manifest.permission.ACCESS_COARSE_LOCATION)
 
     private fun isGranted(permission: String): Boolean =
@@ -46,7 +49,9 @@ class DeviceLocationProvider(context: Context, private val lastLocationStore: La
      * saves it as where the device last was, and returns it. Returns null, saving nothing, if
      * permission is missing, location is off, or no fix arrives in time.
      */
-    suspend fun getAndSaveCurrentFix(timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS): LocationFix? {
+    open suspend fun getAndSaveCurrentFix(
+        timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS
+    ): LocationFix? {
         val request = CurrentLocationRequest.Builder()
             .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
             .setMaxUpdateAgeMillis(0)
@@ -60,7 +65,7 @@ class DeviceLocationProvider(context: Context, private val lastLocationStore: La
      * within the last hour, for this app or another, or else a fix from Wi-Fi and cell towers
      * rather than GPS. Saves nothing if permission is missing, location is off, or no fix comes.
      */
-    suspend fun saveRoughLocation() {
+    open suspend fun saveRoughLocation() {
         val request = CurrentLocationRequest.Builder()
             .setPriority(Priority.PRIORITY_BALANCED_POWER_ACCURACY)
             .setMaxUpdateAgeMillis(ROUGH_LOCATION_MAX_AGE_MILLIS)
