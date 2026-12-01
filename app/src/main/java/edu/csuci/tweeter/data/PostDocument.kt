@@ -150,6 +150,16 @@ object PostDocument {
     }
 
     /**
+     * Returns the votes on the post stored with [fields], indexed by [Field.ordinal]: the animal it
+     * names, its voting round and its vote counts, which default as in [toPost].
+     */
+    fun voteTallyOf(fields: Array<Any?>): VoteTally = VoteTally(
+        posterAnimal = textIn(fields, Field.ANIMAL_TYPE),
+        round = countIn(fields, Field.VOTE_ROUND),
+        voteCounts = voteCountsOf(fields[Field.VOTE_COUNTS.ordinal])
+    )
+
+    /**
      * Returns the changes to a post's fields that reclassify it as [animal]: the animal it names,
      * then no votes and no confidence, which were about the animal it named before, and the next
      * voting round, which Firestore counts up from the one it holds.

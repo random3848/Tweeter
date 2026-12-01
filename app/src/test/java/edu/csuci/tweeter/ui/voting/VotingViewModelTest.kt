@@ -9,6 +9,7 @@ import edu.csuci.tweeter.data.FakePostRepository
 import edu.csuci.tweeter.data.FakeVoteRepository
 import edu.csuci.tweeter.data.SAMPLE_POSTS
 import edu.csuci.tweeter.data.VoteRepository
+import edu.csuci.tweeter.data.VoteTally
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -76,7 +77,7 @@ class VotingViewModelTest {
 
     @Test
     fun uiState_listsPostersAnimalFirstThenVotedAnimals() = runTest {
-        val votes = FakeVoteRepository(initialVoteCounts = mapOf(POST_ID to mapOf(POSSUM to 2)))
+        val votes = votesOnPost(voteCounts = mapOf(POSSUM to 2))
 
         val viewModel = collectedVotingViewModel(votes)
 
@@ -85,7 +86,7 @@ class VotingViewModelTest {
 
     @Test
     fun uiState_voteOfPostsRound_isBallotsVote() = runTest {
-        val votes = FakeVoteRepository(initialVotes = mapOf(POST_ID to AnimalVote(POSSUM, ROUND)))
+        val votes = votesOnPost(userVote = AnimalVote(POSSUM, ROUND))
 
         val viewModel = collectedVotingViewModel(votes)
 
@@ -95,7 +96,7 @@ class VotingViewModelTest {
     @Test
     fun uiState_voteOfEarlierRound_isNotCounted() = runTest {
         val staleVote = AnimalVote(POSSUM, ROUND - 1)
-        val votes = FakeVoteRepository(initialVotes = mapOf(POST_ID to staleVote))
+        val votes = votesOnPost(userVote = staleVote)
 
         val viewModel = collectedVotingViewModel(votes)
 
@@ -116,6 +117,24 @@ class VotingViewModelTest {
         postRepository.deletePost(POST_ID)
 
         assertTrue(viewModel.uiState.value.isPostGone)
+    }
+
+    @Test
+    fun uiState_postUnreadable_isGone() = runTest {
+        val viewModel = collectedVotingViewModel(votes = FakeVoteRepository())
+
+        assertTrue(viewModel.uiState.value.isPostGone)
+    }
+
+    @Test
+    fun uiState_reclassifiedBeforeTableShowsIt_showsNewAnimalAndRound() = runTest {
+        val reclassified = VoteTally(POSSUM, ROUND + 1, voteCounts = emptyMap())
+        val votes = FakeVoteRepository(initialTallies = mapOf(POST_ID to reclassified))
+
+        val uiState = collectedVotingViewModel(votes).uiState.value
+
+        assertEquals(listOf(POSSUM), uiState.shares.map { it.animal })
+        assertEquals(ROUND + 1, uiState.ballot?.round)
     }
 
     @Test
@@ -151,9 +170,9 @@ class VotingViewModelTest {
 
     @Test
     fun toggleVote_animalVotedFor_withdrawsVote() = runTest {
-        val votes = FakeVoteRepository(
-            initialVotes = mapOf(POST_ID to AnimalVote(POSSUM, ROUND)),
-            initialVoteCounts = mapOf(POST_ID to mapOf(POSSUM to 1))
+        val votes = votesOnPost(
+            voteCounts = mapOf(POSSUM to 1),
+            userVote = AnimalVote(POSSUM, ROUND)
         )
         val viewModel = collectedVotingViewModel(votes)
 
@@ -165,9 +184,9 @@ class VotingViewModelTest {
 
     @Test
     fun toggleVote_otherAnimalVotedFor_movesVoteToAnimal() = runTest {
-        val votes = FakeVoteRepository(
-            initialVotes = mapOf(POST_ID to AnimalVote(POSSUM, ROUND)),
-            initialVoteCounts = mapOf(POST_ID to mapOf(POSSUM to 1))
+        val votes = votesOnPost(
+            voteCounts = mapOf(POSSUM to 1),
+            userVote = AnimalVote(POSSUM, ROUND)
         )
         val viewModel = collectedVotingViewModel(votes)
 
@@ -180,7 +199,7 @@ class VotingViewModelTest {
     // The state follows the repositories while the test collects it, as it does in the app while
     // the voting page collects it.
     private fun TestScope.collectedVotingViewModel(
-        votes: VoteRepository = FakeVoteRepository(),
+        votes: VoteRepository = votesOnPost(),
         loggedInUid: String? = USER_UID
     ): VotingViewModel {
         val viewModel = VotingViewModel(
@@ -196,4 +215,13 @@ class VotingViewModelTest {
         }
         return viewModel
     }
+
+    // The votes on the post, which names RACCOON in ROUND, with the user's [userVote].
+    private fun votesOnPost(
+        voteCounts: Map<String, Int> = emptyMap(),
+        userVote: AnimalVote? = null
+    ) = FakeVoteRepository(
+        initialVotes = userVote?.let { mapOf(POST_ID to it) }.orEmpty(),
+        initialTallies = mapOf(POST_ID to VoteTally(RACCOON, ROUND, voteCounts))
+    )
 }

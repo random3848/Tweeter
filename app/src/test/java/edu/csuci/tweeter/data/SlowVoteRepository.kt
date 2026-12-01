@@ -17,11 +17,11 @@ class SlowVoteRepository : VoteRepository {
 
     override fun getVotes(): Flow<Map<String, AnimalVote>> = saved.getVotes()
 
-    override fun getVoteCounts(postId: String): Flow<Map<String, Int>> = saved.getVoteCounts(postId)
+    override fun getVoteTally(postId: String): Flow<VoteTally?> = saved.getVoteTally(postId)
 
-    override suspend fun changeVote(change: VoteChange) {
+    override suspend fun vote(request: VoteRequest) {
         awaitNetwork()
-        saved.changeVote(change)
+        saved.vote(request)
     }
 
     override suspend fun reclassify(postId: String, animal: String) {

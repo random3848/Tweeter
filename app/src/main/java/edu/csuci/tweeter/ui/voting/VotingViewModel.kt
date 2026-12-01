@@ -12,6 +12,7 @@ import edu.csuci.tweeter.data.AnimalVote
 import edu.csuci.tweeter.data.PostBallot
 import edu.csuci.tweeter.data.PostRepository
 import edu.csuci.tweeter.data.PostTable
+import edu.csuci.tweeter.data.VoteTally
 import edu.csuci.tweeter.data.countedVoteOn
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +30,8 @@ import kotlinx.coroutines.launch
  * What [VotingScreen] shows.
  *
  * @property isLoading Whether the post is still being read.
- * @property isPostGone Whether the post was deleted, so there are no votes to show.
+ * @property isPostGone Whether the post was deleted or can't be read, so there are no votes to
+ *     show.
  * @property imageUri The post's photo.
  * @property posterInitials The initials of the poster's avatar, which mark the poster's animal.
  * @property shares Every animal voted for on the post, the poster's first.
@@ -47,13 +49,14 @@ data class VotingUiState(
     val voter: Voter = Voter.GUEST
 )
 
-/** The values of the post on the voting page, from its row of the [PostTable]. */
+/**
+ * The values of the post on the voting page from its row of the [PostTable]. Its animal and round
+ * come from its [VoteTally] instead, which holds them with its votes.
+ */
 private data class VotedPost(
     val imageUri: String,
     val posterInitials: String,
-    val posterAnimal: String,
-    val authorUid: String,
-    val round: Int
+    val authorUid: String
 )
 
 /**
@@ -61,8 +64,8 @@ private data class VotedPost(
  *
  * @param postId The post whose votes these are.
  * @param postRepository Where the post comes from.
- * @param postVoter The post's vote counts and the user's votes, and saves the votes
- *     [toggleVote] changes.
+ * @param postVoter The post's votes and the user's votes, and saves the votes [toggleVote]
+ *     changes.
  * @param accountRepository Who is logged in: guests and the poster can't vote.
  * @param statesDispatcher Where the post is found among the posts and its votes are put in
  *     order: off the main thread, since finding it is a pass over every post.
@@ -84,15 +87,15 @@ class VotingViewModel(
     /** The post and its votes, updated as they or the user's votes change, or the user logs in. */
     val uiState: StateFlow<VotingUiState> = combine(
         votedPost,
-        // The post's listener reports every change to it, such as a like, with the same counts.
-        postVoter.voteCounts(postId).distinctUntilChanged(),
+        // The post's listener reports every change to it, such as a like, with the same votes.
+        postVoter.voteTally(postId).distinctUntilChanged(),
         postVoter.userVotes(),
         accountRepository.loggedInUid
-    ) { post, voteCounts, userVotes, loggedInUid ->
-        if (post == null) {
+    ) { post, tally, userVotes, loggedInUid ->
+        if (post == null || tally == null) {
             VotingUiState(isLoading = false, isPostGone = true)
         } else {
-            uiStateOf(post, voteCounts, userVotes, loggedInUid)
+            uiStateOf(post, tally, userVotes, loggedInUid)
         }
     }
         .flowOn(statesDispatcher)
@@ -112,23 +115,21 @@ class VotingViewModel(
         return VotedPost(
             imageUri = posts.imageUri(row),
             posterInitials = posts.avatarInitials(row),
-            posterAnimal = posts.animalType(row),
-            authorUid = posts.authorUid(row),
-            round = posts.voteRound(row)
+            authorUid = posts.authorUid(row)
         )
     }
 
     private fun uiStateOf(
         post: VotedPost,
-        voteCounts: Map<String, Int>,
+        tally: VoteTally,
         userVotes: Map<String, AnimalVote>,
         loggedInUid: String?
     ): VotingUiState = VotingUiState(
         isLoading = false,
         imageUri = post.imageUri,
         posterInitials = post.posterInitials,
-        shares = animalSharesOf(post.posterAnimal, voteCounts),
-        ballot = PostBallot(postId, post.round, userVotes.countedVoteOn(postId, post.round)),
+        shares = animalSharesOf(tally.posterAnimal, tally.voteCounts),
+        ballot = PostBallot(postId, tally.round, userVotes.countedVoteOn(postId, tally.round)),
         voter = Voter.of(loggedInUid, post.authorUid)
     )
 
