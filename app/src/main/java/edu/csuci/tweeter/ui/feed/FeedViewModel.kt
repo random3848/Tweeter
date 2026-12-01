@@ -10,11 +10,8 @@ import edu.csuci.tweeter.TweeterApplication
 import edu.csuci.tweeter.data.AccountRepository
 import edu.csuci.tweeter.data.AnimalVote
 import edu.csuci.tweeter.data.FollowRepository
-<<<<<<< HEAD
-import edu.csuci.tweeter.data.PostCategory
-=======
 import edu.csuci.tweeter.data.PostBallot
->>>>>>> origin/development
+import edu.csuci.tweeter.data.PostCategory
 import edu.csuci.tweeter.data.PostDeleter
 import edu.csuci.tweeter.data.PostLookup
 import edu.csuci.tweeter.data.PostLookupException

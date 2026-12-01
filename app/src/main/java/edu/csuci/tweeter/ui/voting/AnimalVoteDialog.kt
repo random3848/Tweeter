@@ -102,14 +102,20 @@ private fun AnimalSearch(
         )
         // Bounded, since the dialog doesn't scroll its content itself.
         LazyColumn(modifier = Modifier.heightIn(max = 240.dp)) {
-            items(picker.suggestions, key = { animal -> animal }) { animal ->
+            items(picker.suggestions, key = { suggestion -> suggestion.name }) { suggestion ->
                 Text(
-                    text = animal,
+                    text = suggestion.name,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(role = Role.Button, onClick = { onPick(animal) })
+                        .clickable(
+                            role = Role.Button,
+                            onClick = {
+                                picker.chooseAnimal(suggestion)
+                                onPick(suggestion.name)
+                            }
+                        )
                         .padding(vertical = 12.dp)
                 )
             }
