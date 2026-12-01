@@ -61,15 +61,20 @@ class INaturalistAnimalRepository(
         return names.distinctBy { it.lowercase() }
     }
 
-    /** Searches the animal's name, then reads the taxon that has exactly that name. */
+    /**
+     * Searches the animal's name, then reads the taxon that has exactly that name, or else one that
+     * has it as another name.
+     */
     override suspend fun getAnimal(name: String): Animal? {
         val text = name.trim()
         if (text.isEmpty()) {
             return null
         }
 
-        val match = searchTaxa(text).find { it.isNamed(text) } ?: return null
-        return readTaxon(match.id).toAnimal()
+        val taxa = searchTaxa(text)
+        // Search ranks a taxon that only has the name as another name ahead of some named so.
+        val match = taxa.find { it.isNamed(text) } ?: taxa.find { it.isAlsoCalled(text) }
+        return match?.let { readTaxon(it.id).toAnimal() }
     }
 
     private suspend fun searchSpecies(text: String): List<INaturalistTaxa.Taxon> =

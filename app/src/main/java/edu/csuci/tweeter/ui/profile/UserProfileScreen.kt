@@ -1,5 +1,6 @@
 package edu.csuci.tweeter.ui.profile
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -99,16 +100,30 @@ fun UserProfileScreen(
             }
 
             is UserProfileUiState.Loaded -> {
+                val followViewModel: FollowViewModel = viewModel(
+                    key = "follow:$userUid",
+                    factory = FollowViewModel.createFactory(userUid)
+                )
+                val followState by followViewModel.uiState.collectAsStateWithLifecycle()
+
+                val postsArePrivate = state.profile.isPrivate &&
+                    !state.isOwnProfile &&
+                    !followState.isFollowing
+
                 ProfileContent(
                     profile = state.profile,
                     table = state.table,
-                    rows = state.rows
+                    rows = if (postsArePrivate) IntArray(0) else state.rows,
+                    postsArePrivate = postsArePrivate
                 ) {
                     ProfileFollowControls(
                         userUid = userUid,
                         isLoggedIn = state.isLoggedIn,
-                        onLogIn = onLogIn
+                        isPrivate = state.profile.isPrivate,
+                        onLogIn = onLogIn,
+                        followViewModel = followViewModel
                     )
+
                     ReportUserButton(
                         userUid = userUid,
                         isLoggedIn = state.isLoggedIn,
@@ -124,61 +139,103 @@ fun UserProfileScreen(
 private fun ProfileFollowControls(
     userUid: String,
     isLoggedIn: Boolean,
+    isPrivate: Boolean,
     onLogIn: () -> Unit,
     followViewModel: FollowViewModel = viewModel(
+        key = "follow:$userUid",
         factory = FollowViewModel.createFactory(userUid)
     )
 ) {
-    val state by followViewModel.uiState.collectAsStateWithLifecycle()
+    val uiState by followViewModel.uiState.collectAsStateWithLifecycle()
 
     if (!isLoggedIn) {
-        FilledTonalButton(
-            onClick = onLogIn,
-            shape = RoundedCornerShape(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(40.dp)
-        ) {
-            Text(text = stringResource(R.string.profile_log_in_to_follow))
-        }
+        FollowButton(label = R.string.profile_log_in_to_follow, onClick = onLogIn)
         return
     }
 
-    FilledTonalButton(
-        onClick = {
-            if (state.isFollowing) {
-                followViewModel.unfollow()
-            } else {
-                followViewModel.follow()
+    val followLabel = if (isPrivate) R.string.profile_request_follow else R.string.profile_follow
+    when (val state = uiState) {
+        FollowUiState.NotAllowed, FollowUiState.Loading -> {
+            FollowButton(label = followLabel, onClick = {}, enabled = false)
+        }
+
+        FollowUiState.ReadFailed -> {
+            FollowButton(label = followLabel, onClick = {}, enabled = false)
+            FollowFailedMessage()
+            TextButton(onClick = followViewModel::retry) {
+                Text(text = stringResource(R.string.profile_follow_retry))
             }
-        },
-        enabled = state.canFollow && !state.isLoading && !state.isChanging,
+        }
+
+        is FollowUiState.Loaded -> LoadedFollowControls(state, followLabel, followViewModel)
+    }
+}
+
+// The button cancels a request, unfollows, or follows, which for a private account asks to.
+@Composable
+private fun LoadedFollowControls(
+    state: FollowUiState.Loaded,
+    @StringRes followLabel: Int,
+    followViewModel: FollowViewModel
+) {
+    when {
+        state.isRequested -> {
+            FollowButton(
+                label = R.string.profile_requested,
+                onClick = followViewModel::cancelRequest,
+                enabled = state.canChange
+            )
+        }
+
+        state.isFollowing -> {
+            FollowButton(
+                label = R.string.profile_unfollow,
+                onClick = followViewModel::unfollow,
+                enabled = state.canChange
+            )
+        }
+
+        else -> {
+            FollowButton(
+                label = followLabel,
+                onClick = followViewModel::follow,
+                enabled = state.canChange
+            )
+        }
+    }
+
+    if (state.isRequested) {
+        Text(
+            text = stringResource(R.string.profile_request_pending),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    if (state.change == FollowChange.Failed) {
+        FollowFailedMessage()
+    }
+}
+
+@Composable
+private fun FollowButton(@StringRes label: Int, onClick: () -> Unit, enabled: Boolean = true) {
+    FilledTonalButton(
+        onClick = onClick,
+        enabled = enabled,
         shape = RoundedCornerShape(8.dp),
         modifier = Modifier
             .fillMaxWidth()
             .height(40.dp)
     ) {
-        Text(
-            text = stringResource(
-                if (state.isFollowing) {
-                    R.string.profile_unfollow
-                } else {
-                    R.string.profile_follow
-                }
-            )
-        )
+        Text(text = stringResource(label))
     }
+}
 
-    if (state.hasFailed) {
-        Text(
-            text = stringResource(R.string.profile_follow_failed),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error
-        )
-        if (!state.canFollow) {
-            TextButton(onClick = followViewModel::retry) {
-                Text(text = stringResource(R.string.profile_follow_retry))
-            }
-        }
-    }
+@Composable
+private fun FollowFailedMessage() {
+    Text(
+        text = stringResource(R.string.profile_follow_failed),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error
+    )
 }

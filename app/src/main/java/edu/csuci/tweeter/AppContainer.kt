@@ -17,8 +17,10 @@ import edu.csuci.tweeter.data.FirestoreBookmarkRepository
 import edu.csuci.tweeter.data.FirestoreCommentRepository
 import edu.csuci.tweeter.data.FirestoreFollowRepository
 import edu.csuci.tweeter.data.FirestoreLikeRepository
+import edu.csuci.tweeter.data.FirestorePostAccess
 import edu.csuci.tweeter.data.FirestorePostLookup
 import edu.csuci.tweeter.data.FirestorePostRepository
+import edu.csuci.tweeter.data.FirestorePrivacyRepository
 import edu.csuci.tweeter.data.FirestoreProfileRepository
 import edu.csuci.tweeter.data.FirestoreReportRepository
 import edu.csuci.tweeter.data.FollowRepository
@@ -31,6 +33,7 @@ import edu.csuci.tweeter.data.PostCountRarity
 import edu.csuci.tweeter.data.PostDeleter
 import edu.csuci.tweeter.data.PostLookup
 import edu.csuci.tweeter.data.PostRepository
+import edu.csuci.tweeter.data.PrivacyRepository
 import edu.csuci.tweeter.data.ProfileRepository
 import edu.csuci.tweeter.data.ProfileSaver
 import edu.csuci.tweeter.data.ReportRepository
@@ -113,12 +116,21 @@ class AppContainer(private val context: Context) {
         GuestSignIn.to(FirebaseAuth.getInstance(), scope = applicationScope)
     }
 
+    private val postAccess: FirestorePostAccess by lazy {
+        FirestorePostAccess(
+            guestSignIn = guestSignIn,
+            auth = FirebaseAuth.getInstance(),
+            firestore = FirebaseFirestore.getInstance()
+        )
+    }
+
     // Firestore's posts, as their own type for [startReadingPostsForFeed], which needs their post
     // table to be the one flow every screen shares.
     private val firestorePostRepository: FirestorePostRepository by lazy {
         FirestorePostRepository(
             guestSignIn = guestSignIn,
             firestore = FirebaseFirestore.getInstance(),
+            access = postAccess,
             scope = applicationScope,
             dispatcher = Dispatchers.Default
         )
@@ -152,9 +164,20 @@ class AppContainer(private val context: Context) {
         )
     }
 
+    /** Reads and changes account privacy and pending follow requests. */
+    val privacyRepository: PrivacyRepository by lazy {
+        FirestorePrivacyRepository(
+            auth = FirebaseAuth.getInstance(),
+            firestore = FirebaseFirestore.getInstance()
+        )
+    }
+
     /** Every comment on posts, stored in Firestore. */
     val commentRepository: CommentRepository by lazy {
-        FirestoreCommentRepository(firestore = FirebaseFirestore.getInstance())
+        FirestoreCommentRepository(
+            firestore = FirebaseFirestore.getInstance(),
+            dispatcher = Dispatchers.Default
+        )
     }
 
     /** Reports of posts and users, stored in Firestore for the team to review. */
