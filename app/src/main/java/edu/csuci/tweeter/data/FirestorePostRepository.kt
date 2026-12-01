@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -58,7 +59,7 @@ class FirestorePostRepository(
         .distinctUntilChanged(PostTable::holdsSamePosts)
         .sharedWhileCollected(scope)
 
-    override fun getPostTable(): Flow<PostTable> = postTable
+    override fun getPostTable(): SharedFlow<PostTable> = postTable
 
     private fun postsOf(authors: Set<String>): Flow<PostTable> {
         if (authors.isEmpty()) {

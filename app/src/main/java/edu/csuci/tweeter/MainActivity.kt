@@ -33,6 +33,8 @@ class MainActivity : ComponentActivity() {
         // for posts doesn't load what screens use. Later calls find it all ready.
         (application as TweeterApplication).container.prepareFirstScreens()
         if (savedInstanceState == null) {
+            // A fresh start opens Feed, which then finds its posts read.
+            (application as TweeterApplication).container.startReadingPostsForFeed()
             // The app starts afresh, so no screen it restores can still use a camera photo.
             (application as TweeterApplication).container.cameraFileStore.discardAll()
             // Only now: an activity recreated later gets the same intent, whose post was shown.

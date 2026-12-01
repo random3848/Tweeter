@@ -490,6 +490,12 @@ Startup:
   which `MainActivity.onCreate` calls, not `Application.onCreate`, since WorkManager also starts
   the process for checks that show no screen. Something not on screen at launch, like the map,
   isn't composed until it's needed.
+- A screen starts reading only after its first frame is drawn, when it first collects its
+  ViewModel's state. So when the app starts afresh, `MainActivity` calls
+  `AppContainer.startReadingPostsForFeed()`, which starts the post table's listener and keeps it
+  collected for 30 s (`FIRST_SCREEN_HOLD_MILLIS`), longer than Feed's first frame takes: Feed finds
+  the posts read, and if nothing collects them by then the listener stops, as it does when a
+  screen stops collecting.
 
 Drawing:
 - Keep the GPU paths on: Compose draws with hardware acceleration, Coil decodes photos off the

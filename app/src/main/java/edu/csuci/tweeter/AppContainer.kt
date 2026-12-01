@@ -40,6 +40,7 @@ import edu.csuci.tweeter.data.ReportRepository
 import edu.csuci.tweeter.data.SharedPreferencesNumberStore
 import edu.csuci.tweeter.data.SharedPreferencesThemeRepository
 import edu.csuci.tweeter.data.ThemeRepository
+import edu.csuci.tweeter.data.keepCollectedFor
 import edu.csuci.tweeter.location.DeviceLocationProvider
 import edu.csuci.tweeter.location.LastLocationStore
 import edu.csuci.tweeter.location.LocationTagRemover
@@ -67,6 +68,10 @@ import kotlinx.coroutines.launch
 // How long a ViewModel keeps sharing after its screen stops collecting: longer than an activity
 // takes to be recreated for a rotation.
 private const val SHARING_STOP_TIMEOUT_MILLIS = 5_000L
+
+// How long the post table's listener is kept running from a fresh start, for Feed: longer than
+// its first frame takes, after which Feed starts reading, even in a debug build on a cold emulator.
+private const val FIRST_SCREEN_HOLD_MILLIS = 30_000L
 
 // The shared preferences file of what the app remembers on the device between runs.
 private const val SAVED_NUMBERS_FILE = "saved_numbers"
@@ -119,11 +124,9 @@ class AppContainer(private val context: Context) {
         )
     }
 
-    /**
-     * Every post in the app, stored in Firestore. Its post table is one listener shared by every
-     * screen, parsed on [Dispatchers.Default].
-     */
-    val postRepository: PostRepository by lazy {
+    // Firestore's posts, as their own type for [startReadingPostsForFeed], which needs their post
+    // table to be the one flow every screen shares.
+    private val firestorePostRepository: FirestorePostRepository by lazy {
         FirestorePostRepository(
             guestSignIn = guestSignIn,
             firestore = FirebaseFirestore.getInstance(),
@@ -132,6 +135,13 @@ class AppContainer(private val context: Context) {
             dispatcher = Dispatchers.Default
         )
     }
+
+    /**
+     * Every post in the app, stored in Firestore. Its post table is one listener shared by every
+     * screen, parsed on [Dispatchers.Default].
+     */
+    val postRepository: PostRepository
+        get() = firestorePostRepository
 
     /**
      * Every user's profile, stored in Firestore. Search's list of every profile signs a guest in
@@ -390,6 +400,20 @@ class AppContainer(private val context: Context) {
             themeRepository.themeChoice
         }
         applicationScope.launch { startMapEngine() }
+    }
+
+    /**
+     * Starts reading the posts Feed shows, on a background thread, for an app starting afresh,
+     * which opens Feed. Feed starts reading only after its first frame is drawn, so the post
+     * table's listener is started here and kept running for `FIRST_SCREEN_HOLD_MILLIS`, longer
+     * than that frame takes: Feed then finds the table read, and keeps the listener running. If no
+     * screen collects the table by then, the listener stops.
+     */
+    fun startReadingPostsForFeed() {
+        applicationScope.launch {
+            firestorePostRepository.getPostTable()
+                .keepCollectedFor(applicationScope, FIRST_SCREEN_HOLD_MILLIS)
+        }
     }
 
     /**
