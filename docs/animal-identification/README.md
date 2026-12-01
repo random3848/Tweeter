@@ -66,7 +66,7 @@ The meeting left these open; #150 settled them as follows. Revisit any of them a
 - **Switching:** a post shows another animal once that animal has more than half of all votes,
   the poster's included (`SWITCHING_SHARE`). At exactly half the poster's animal stays.
 - **Colors:** green at 100% agreement, yellow below it; no gradient.
-- **Choosing an animal:** the popup searches the app's animal list (`AnimalRepository`). The
+- **Choosing an animal:** the popup searches iNaturalist's animals by name (`AnimalRepository`). The
   rules can't check names against that list, so they bound what a voter can store instead: an
   animal is taken out of a post's `voteCounts` once its last vote goes, so each voter holds at most
   one name there, and a post holds at most 50 animals (`MAX_VOTED_ANIMALS` in the app,
@@ -76,7 +76,8 @@ The meeting left these open; #150 settled them as follows. Revisit any of them a
 - **Poster:** the poster's animal is their vote, so they get only ↓, which reclassifies the post:
   it names the new animal, clears every vote and removes the 1–5 confidence rating.
 - **Wide bar:** the voting page's rows each have a bar showing that animal's share of the votes.
-- **Animal photos:** the voting page has none until iNaturalist (#125) supplies them.
+- **Animal photos:** the voting page has none yet; the iNaturalist photos that animal pages show
+  (`Animal`) could supply them.
 - **Unsure posts (#56):** "I don't know what it is" on the post screen leaves the animal blank, with
   no confidence, so it needs no new field, and posts that never named an animal count as unsure
   too. Until an animal has more than half of the votes, the name control reads "What animal is
@@ -89,14 +90,14 @@ The meeting left these open; #150 settled them as follows. Revisit any of them a
 
 ## Dependencies
 
-- **iNaturalist suggestions (#125, kaylamcneill47).** iNaturalist's photo identification
-  (`/v1/computervision/score_image`) no longer accepts personal API tokens. It takes an OAuth
-  application token, and registering an OAuth application requires an iNaturalist account at
-  least two months old with ten or more improving identifications in the past month. If that
-  isn't possible, the popup can list iNaturalist species search results, or species often
-  observed near the post's location, instead.
-- **Animal details page (#154, unassigned).** Until it's built, the name can open the existing
-  page of posts that name the animal (`AnimalPostsScreen`).
+- **iNaturalist suggestions (#125, built in #173).** The popup lists iNaturalist's search results
+  for what the voter types. Suggestions from the photo itself wait on iNaturalist's photo
+  identification (`/v1/computervision/score_image`), which no longer accepts personal API tokens.
+  It takes an OAuth application token, and registering an OAuth application requires an
+  iNaturalist account at least two months old with ten or more improving identifications in the
+  past month. Species often observed near the post's location are another option.
+- **Animal details page (#154, built in #174).** The name of a post every vote agrees with opens
+  the animal's page (`AnimalScreen`).
 - **Unsure posts (#56)** build on the same voting page; see the decisions above.
 - **Correct misidentifications (#61, unassigned)** covers the same ground as this design.
 
