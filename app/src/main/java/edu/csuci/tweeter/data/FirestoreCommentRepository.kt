@@ -7,6 +7,7 @@ import com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -22,12 +23,16 @@ private const val TIMESTAMP = "timestamp"
  * Comments stored in Firestore at posts/{postId}/comments/{commentId}.
  *
  * @param firestore Stores the comments.
+ * @param dispatcher Runs comment callbacks and parsing off the main thread.
  */
-class FirestoreCommentRepository(private val firestore: FirebaseFirestore) : CommentRepository {
+class FirestoreCommentRepository(
+    private val firestore: FirebaseFirestore,
+    private val dispatcher: CoroutineDispatcher
+) : CommentRepository {
     override fun getComments(postId: String): Flow<List<Comment>> = callbackFlow {
         val registration = commentsOf(postId)
             .orderBy(TIMESTAMP, Query.Direction.ASCENDING)
-            .addSnapshotListener { snapshot, error ->
+            .addSnapshotListener(dispatcher.serialExecutor()) { snapshot, error ->
                 if (error != null) {
                     close(CommentException(error))
                     return@addSnapshotListener
