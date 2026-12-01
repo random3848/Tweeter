@@ -164,7 +164,10 @@ class AppContainer(private val context: Context) {
 
     /** Every comment on posts, stored in Firestore. */
     val commentRepository: CommentRepository by lazy {
-        FirestoreCommentRepository(firestore = FirebaseFirestore.getInstance())
+        FirestoreCommentRepository(
+            firestore = FirebaseFirestore.getInstance(),
+            dispatcher = Dispatchers.Default
+        )
     }
 
     /** Reports of posts and users, stored in Firestore for the team to review. */
