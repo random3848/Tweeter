@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,25 +37,27 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import edu.csuci.tweeter.R
 import edu.csuci.tweeter.data.PostRows
+import edu.csuci.tweeter.data.countedVoteOn
 import edu.csuci.tweeter.ui.CenteredMessage
 import edu.csuci.tweeter.ui.comments.PostComments
 import edu.csuci.tweeter.ui.postDetailsText
 import edu.csuci.tweeter.ui.profile.ProfileAvatar
 import edu.csuci.tweeter.ui.report.ReportPostButton
+import edu.csuci.tweeter.ui.voting.AnimalVoteControl
+import edu.csuci.tweeter.ui.voting.PostVotes
+import edu.csuci.tweeter.ui.voting.Voter
 
 // The list item key of the header, which no post's ID can equal: post IDs are UUIDs, with no '#'.
 private const val HEADER_KEY = "#header"
 
-// Between a post's animal type and its confidence rating.
-private const val ANIMAL_DETAILS_SEPARATOR = " · "
-
 /**
  * A screen's posts: a spinner while they are read, [emptyMessage] when there are none, and
  * otherwise the posts of [listedPosts] as a scrolling list, in the order of its rows, with a
- * divider between posts. Each has its author, photo, caption and animal, as Feed shows them, and
- * the logged-in user's own posts have a delete button, which asks before deleting. Each also has
- * a like button and its like count, a button that opens its comments under it, where logged-in
- * users can add one, and at the right end a bookmark that saves the post for the user to view
+ * divider between posts. Each has its author, photo, caption and the poster's confidence, as Feed
+ * shows them, and the logged-in user's own posts have a delete button, which asks before deleting.
+ * Each also has a like button and its like count, a button that opens its comments under it,
+ * where logged-in users can add one, when the poster named an animal, its animal name control
+ * ([AnimalVoteControl]), and at the right end a bookmark that saves the post for the user to view
  * later. Other users' posts have a flag that reports them.
  *
  * @param listedPosts The posts to list.
@@ -67,9 +68,11 @@ private const val ANIMAL_DETAILS_SEPARATOR = " · "
  *     capturing the table, so it stays the same as new tables arrive.
  * @param onDelete Deletes the post with the given ID. It takes the ID for the same reason.
  * @param onOpenProfile Opens the profile of the author with the given ID.
- * @param onLogIn Opens Log in, for a guest who wants to comment or report a post.
+ * @param onLogIn Opens Log in, for a guest who wants to comment, vote or report a post.
  * @param likes Which posts the user liked and what pressing a like button does. It's required, so
  *     no screen listing posts leaves out their likes.
+ * @param votes The user's votes on what animal posts show, and what the animal name controls do.
+ *     It's required for the same reason.
  * @param bookmarks Which posts the user saved and what pressing a bookmark does. It's required
  *     for the same reason.
  * @param modifier Applied to the space the posts take.
@@ -89,6 +92,7 @@ internal fun PostList(
     onOpenProfile: (String) -> Unit,
     onLogIn: () -> Unit,
     likes: PostLikes,
+    votes: PostVotes,
     bookmarks: PostBookmarks,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
@@ -118,6 +122,7 @@ internal fun PostList(
                 onLogIn = onLogIn,
                 listState = listState,
                 likes = likes,
+                votes = votes,
                 bookmarks = bookmarks,
                 authorPhotoUrls = authorPhotoUrls,
                 header = header,
@@ -168,6 +173,7 @@ private fun PostItems(
     onLogIn: () -> Unit,
     listState: LazyListState,
     likes: PostLikes,
+    votes: PostVotes,
     bookmarks: PostBookmarks,
     authorPhotoUrls: Map<String, String>,
     header: (@Composable () -> Unit)?,
@@ -187,16 +193,17 @@ private fun PostItems(
             val postId = posts.id(row)
             // Saved by post, so a post's comments stay open as the list scrolls and rotates.
             var showsComments by rememberSaveable(postId) { mutableStateOf(false) }
+            val authorUid = posts.authorUid(row)
             PostHeader(
                 postId = postId,
                 avatarInitials = posts.avatarInitials(row),
-                avatarPhotoUrl = authorPhotoUrls[posts.authorUid(row)].orEmpty(),
+                avatarPhotoUrl = authorPhotoUrls[authorUid].orEmpty(),
                 username = posts.username(row),
                 details = postDetailsText(posts.locationName(row), posts.timestampMillis(row)),
-                authorUid = posts.authorUid(row),
+                authorUid = authorUid,
                 // A guest's ID is null, and a post shared while logged out has no author, so
                 // neither matches.
-                isMine = loggedInUid != null && posts.authorUid(row) == loggedInUid,
+                isMine = loggedInUid != null && authorUid == loggedInUid,
                 onOpenProfile = onOpenProfile,
                 onDelete = onDelete,
                 isLoggedIn = loggedInUid != null,
@@ -211,26 +218,50 @@ private fun PostItems(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                LikeButton(
-                    likeCount = posts.likeCount(row),
-                    isLiked = postId in likes.likedPostIds,
-                    onClick = { likes.onLike(postId) }
-                )
-                CommentsButton(
-                    commentCount = posts.commentCount(row),
-                    isOpen = showsComments,
-                    onClick = { showsComments = !showsComments }
-                )
-
-                // Takes the leftover width, which puts the bookmark at the right end.
-                Spacer(modifier = Modifier.weight(1f))
+                // Takes the width the bookmark leaves, which puts the bookmark at the right end.
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LikeButton(
+                        likeCount = posts.likeCount(row),
+                        isLiked = postId in likes.likedPostIds,
+                        onClick = { likes.onLike(postId) }
+                    )
+                    CommentsButton(
+                        commentCount = posts.commentCount(row),
+                        isOpen = showsComments,
+                        onClick = { showsComments = !showsComments }
+                    )
+                    val posterAnimal = posts.animalType(row)
+                    // A post whose poster named no animal has none to vote on.
+                    if (posterAnimal.isNotBlank()) {
+                        val round = posts.voteRound(row)
+                        AnimalVoteControl(
+                            postId = postId,
+                            posterAnimal = posterAnimal,
+                            shownAnimal = posts.shownAnimal(row),
+                            agreement = posts.agreement(row),
+                            round = round,
+                            voter = Voter.of(loggedInUid, authorUid),
+                            userVote = votes.userVotes.countedVoteOn(postId, round),
+                            actions = votes.actions,
+                            onLogIn = onLogIn,
+                            // Takes only the width it needs, and cuts a long name short rather
+                            // than pushing the bookmark off the row.
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .padding(start = 4.dp, top = 4.dp)
+                        )
+                    }
+                }
                 BookmarkButton(
                     isBookmarked = postId in bookmarks.bookmarkedPostIds,
                     onClick = { bookmarks.onBookmark(postId) }
                 )
             }
             PostCaption(caption = posts.caption(row))
-            AnimalDetails(text = animalDetailsOf(posts.animalType(row), posts.confidence(row)))
+            ConfidenceRating(confidence = posts.shownConfidence(row))
             if (showsComments) {
                 PostComments(postId = postId, onLogIn = onLogIn)
             }
@@ -399,38 +430,19 @@ private fun PostCaption(caption: String) {
 }
 
 /**
- * A post's animal type and confidence rating, or nothing if it has neither.
+ * The poster's confidence in the animal they named, or nothing if they gave none.
  *
- * @param text The animal type and rating, as [animalDetailsOf] puts them, or null.
+ * @param confidence The poster's confidence, from 1 to 5, or null when unspecified.
  */
 @Composable
-private fun AnimalDetails(text: String?) {
-    if (text != null) {
+private fun ConfidenceRating(confidence: Int?) {
+    if (confidence != null) {
         Text(
-            text = text,
+            text = stringResource(R.string.feed_confidence_rating, confidence),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 12.dp, top = 4.dp, end = 12.dp, bottom = 8.dp)
         )
-    }
-}
-
-/**
- * The animal type and confidence rating of a post, joined by [ANIMAL_DETAILS_SEPARATOR] when it
- * has both, or null when it has neither.
- *
- * @param animalType The animal the poster identified; blank when unspecified.
- * @param confidence The poster's confidence in [animalType], from 1 to 5, or null when unspecified.
- */
-@Composable
-private fun animalDetailsOf(animalType: String, confidence: Int?): String? {
-    val confidenceRating = confidence?.let {
-        stringResource(R.string.feed_confidence_rating, it)
-    }
-    return when {
-        animalType.isBlank() -> confidenceRating
-        confidenceRating == null -> animalType
-        else -> animalType + ANIMAL_DETAILS_SEPARATOR + confidenceRating
     }
 }
 

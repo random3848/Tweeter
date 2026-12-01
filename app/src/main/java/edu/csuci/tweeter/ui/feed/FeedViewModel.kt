@@ -8,7 +8,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import edu.csuci.tweeter.TweeterApplication
 import edu.csuci.tweeter.data.AccountRepository
+import edu.csuci.tweeter.data.AnimalVote
 import edu.csuci.tweeter.data.FollowRepository
+import edu.csuci.tweeter.data.PostBallot
 import edu.csuci.tweeter.data.PostDeleter
 import edu.csuci.tweeter.data.PostLookup
 import edu.csuci.tweeter.data.PostLookupException
@@ -22,6 +24,7 @@ import edu.csuci.tweeter.ui.UserChoice
 import edu.csuci.tweeter.ui.following.FollowedUsers
 import edu.csuci.tweeter.ui.following.FollowedUsersReader
 import edu.csuci.tweeter.ui.navigation.ShowPostRequest
+import edu.csuci.tweeter.ui.voting.PostVoter
 import java.time.Clock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -110,10 +113,12 @@ data class FeedUiState(
 
 /**
  * Holds posts for [FeedScreen], as the user chooses to see them, the user's likes and bookmarks of
- * them, and deletes the logged-in user's own posts.
+ * them and votes on their animals, and deletes the logged-in user's own posts.
  *
  * @param postRepository Where posts are read from.
  * @param postLiker Which posts the user liked, and saves the likes [toggleLike] makes.
+ * @param postVoter The user's votes on what animal posts show, and saves the changes
+ *     [toggleVote] and [reclassify] make.
  * @param postBookmarker Which posts the user saved, and saves the bookmarks [toggleBookmark] makes.
  * @param postDeleter Deletes the logged-in user's posts and their photos.
  * @param accountRepository Who is logged in: guests can't like or save posts, and only the user's
@@ -134,6 +139,7 @@ data class FeedUiState(
 class FeedViewModel(
     postRepository: PostRepository,
     private val postLiker: PostLiker,
+    private val postVoter: PostVoter,
     private val postBookmarker: PostBookmarker,
     private val postDeleter: PostDeleter,
     accountRepository: AccountRepository,
@@ -239,6 +245,10 @@ class FeedViewModel(
         profiles.filter { profile -> profile.photoUrl.isNotBlank() }
             .associate { profile -> profile.uid to profile.photoUrl }
 
+    /** The user's votes on what animal posts show, by post ID; none for guests. */
+    val userVotes: StateFlow<Map<String, AnimalVote>> =
+        postVoter.userVotes().stateIn(viewModelScope, sharing, emptyMap())
+
     /** Shows the posts as [choice] picks them from now on, ranked again in its order. */
     fun choose(choice: FeedChoice) {
         this.choice.choose(choice)
@@ -314,6 +324,23 @@ class FeedViewModel(
     }
 
     /**
+     * Votes for [animal] instead of the [ballot]'s vote on a post's animal, or takes the vote back
+     * if it already names [animal], unless a change to the post's votes is still being saved. A
+     * change that can't be saved is logged; the post then shows the vote as it was.
+     */
+    fun toggleVote(ballot: PostBallot, animal: String) {
+        viewModelScope.launch { postVoter.toggleVote(ballot, animal) }
+    }
+
+    /**
+     * Has the user's post with [postId] name [animal] instead, which clears its votes, unless a
+     * change to its votes is still being saved.
+     */
+    fun reclassify(postId: String, animal: String) {
+        viewModelScope.launch { postVoter.reclassify(postId, animal) }
+    }
+
+    /**
      * Saves the post with [postId], or unsaves it if the user saved it, unless a change to its
      * bookmark is still being saved. A change that can't be saved is logged; the bookmark then
      * shows the post as it was.
@@ -338,7 +365,7 @@ class FeedViewModel(
 
     companion object {
         /**
-         * Creates a [FeedViewModel] that reads the app's shared posts, likes, bookmarks and
+         * Creates a [FeedViewModel] that reads the app's shared posts, likes, votes, bookmarks and
          * requests.
          */
         val factory: ViewModelProvider.Factory = viewModelFactory {
@@ -347,6 +374,7 @@ class FeedViewModel(
                 FeedViewModel(
                     postRepository = application.container.postRepository,
                     postLiker = PostLiker(application.container.likeRepository),
+                    postVoter = PostVoter(application.container.voteRepository),
                     postBookmarker = PostBookmarker(application.container.bookmarkRepository),
                     postDeleter = application.container.postDeleter,
                     accountRepository = application.container.accountRepository,

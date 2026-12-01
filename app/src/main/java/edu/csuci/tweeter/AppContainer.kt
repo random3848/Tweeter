@@ -23,6 +23,7 @@ import edu.csuci.tweeter.data.FirestorePostRepository
 import edu.csuci.tweeter.data.FirestorePrivacyRepository
 import edu.csuci.tweeter.data.FirestoreProfileRepository
 import edu.csuci.tweeter.data.FirestoreReportRepository
+import edu.csuci.tweeter.data.FirestoreVoteRepository
 import edu.csuci.tweeter.data.FollowRepository
 import edu.csuci.tweeter.data.GuestSignIn
 import edu.csuci.tweeter.data.INaturalistAnimalRepository
@@ -40,6 +41,7 @@ import edu.csuci.tweeter.data.ReportRepository
 import edu.csuci.tweeter.data.SharedPreferencesNumberStore
 import edu.csuci.tweeter.data.SharedPreferencesThemeRepository
 import edu.csuci.tweeter.data.ThemeRepository
+import edu.csuci.tweeter.data.VoteRepository
 import edu.csuci.tweeter.data.keepCollectedFor
 import edu.csuci.tweeter.location.DeviceLocationProvider
 import edu.csuci.tweeter.location.LastLocationStore
@@ -198,6 +200,19 @@ class AppContainer(private val context: Context) {
      */
     val likeRepository: LikeRepository by lazy {
         FirestoreLikeRepository(
+            accountRepository = accountRepository,
+            guestSignIn = guestSignIn,
+            firestore = FirebaseFirestore.getInstance(),
+            dispatcher = Dispatchers.Default
+        )
+    }
+
+    /**
+     * The logged-in user's votes on what animal posts show, stored in Firestore with the posts'
+     * vote counts, and read on [Dispatchers.Default].
+     */
+    val voteRepository: VoteRepository by lazy {
+        FirestoreVoteRepository(
             accountRepository = accountRepository,
             guestSignIn = guestSignIn,
             firestore = FirebaseFirestore.getInstance(),
