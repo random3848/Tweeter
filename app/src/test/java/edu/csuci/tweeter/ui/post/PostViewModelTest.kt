@@ -758,7 +758,12 @@ class PostViewModelTest {
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         viewModel.pickLocation(PICKED_POINT)
 
-        viewModel.uploadPhoto(caption = "", animalType = "", confidence = null)
+        viewModel.uploadPhoto(
+            caption = "",
+            animalType = "",
+            confidence = null,
+            iconicTaxonName = ""
+        )
 
         assertEquals(PICKED_POINT, firstPostPoint())
     }
@@ -768,7 +773,12 @@ class PostViewModelTest {
         val viewModel = createViewModel(photoRepository = UploadingPhotoRepository())
         viewModel.choosePhoto(CAMERA_ROLL_URI)
 
-        viewModel.uploadPhoto(caption = "", animalType = "", confidence = null)
+        viewModel.uploadPhoto(
+            caption = "",
+            animalType = "",
+            confidence = null,
+            iconicTaxonName = ""
+        )
 
         assertEquals(0, postCount())
     }
@@ -779,7 +789,12 @@ class PostViewModelTest {
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         viewModel.pickLocation(PICKED_POINT)
 
-        viewModel.uploadPhoto(caption = "", animalType = "", confidence = null)
+        viewModel.uploadPhoto(
+            caption = "",
+            animalType = "",
+            confidence = null,
+            iconicTaxonName = ""
+        )
 
         assertEquals(ShareStatus.Uploading, viewModel.shareStatus)
     }
@@ -791,7 +806,12 @@ class PostViewModelTest {
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         shareChosenPhoto(viewModel)
 
-        viewModel.uploadPhoto(caption = "", animalType = "", confidence = null)
+        viewModel.uploadPhoto(
+            caption = "",
+            animalType = "",
+            confidence = null,
+            iconicTaxonName = ""
+        )
 
         assertEquals(1, photoRepository.uploadCount)
     }
@@ -805,7 +825,12 @@ class PostViewModelTest {
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         viewModel.pickLocation(PICKED_POINT)
 
-        viewModel.uploadPhoto(caption = "", animalType = "", confidence = null)
+        viewModel.uploadPhoto(
+            caption = "",
+            animalType = "",
+            confidence = null,
+            iconicTaxonName = ""
+        )
 
         assertEquals(ShareStatus.Failed(CAMERA_ROLL_URI), viewModel.shareStatus)
     }
@@ -816,7 +841,12 @@ class PostViewModelTest {
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         shareChosenPhoto(viewModel)
 
-        viewModel.uploadPhoto(caption = "", animalType = "", confidence = null)
+        viewModel.uploadPhoto(
+            caption = "",
+            animalType = "",
+            confidence = null,
+            iconicTaxonName = ""
+        )
 
         assertEquals(ShareStatus.Uploading, viewModel.shareStatus)
     }
@@ -847,7 +877,12 @@ class PostViewModelTest {
     // Shares the chosen photo, at the picked point, with no details.
     private fun shareChosenPhoto(viewModel: PostViewModel) {
         viewModel.pickLocation(PICKED_POINT)
-        viewModel.uploadPhoto(caption = "", animalType = "", confidence = null)
+        viewModel.uploadPhoto(
+            caption = "",
+            animalType = "",
+            confidence = null,
+            iconicTaxonName = ""
+        )
     }
 
     // Starts a capture, returning the file the ViewModel created for the picture.
