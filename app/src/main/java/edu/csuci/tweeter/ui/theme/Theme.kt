@@ -4,8 +4,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import edu.csuci.tweeter.data.ThemeRepository
 
 /** Whether the app is dark now: following the user's theme choice (Light or Dark). */
@@ -27,12 +31,34 @@ fun isDarkTheme(repository: ThemeRepository): Boolean {
  */
 @Composable
 fun TweeterTheme(darkTheme: Boolean = false, content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) darkColors else lightColors,
-        typography = TYPOGRAPHY,
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalVoteColors provides if (darkTheme) DARK_VOTE_COLORS else LIGHT_VOTE_COLORS
+    ) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) darkColors else lightColors,
+            typography = TYPOGRAPHY,
+            content = content
+        )
+    }
 }
+
+/**
+ * The colors of the animal name a post shows, by whether every vote on the post agrees with it,
+ * which no Material color role stands for.
+ *
+ * @property agreed The name every vote agrees with.
+ * @property disputed The name some votes disagree with.
+ */
+@Immutable
+data class VoteColors(val agreed: Color, val disputed: Color)
+
+/** The current theme's [VoteColors], which [TweeterTheme] provides. */
+val LocalVoteColors = staticCompositionLocalOf { LIGHT_VOTE_COLORS }
+
+private val LIGHT_VOTE_COLORS = VoteColors(agreed = AGREED_GREEN, disputed = DISPUTED_YELLOW)
+
+private val DARK_VOTE_COLORS =
+    VoteColors(agreed = DARK_AGREED_GREEN, disputed = DARK_DISPUTED_YELLOW)
 
 // Roles the designs don't show use the same neutral grays, so Material's default purple never
 // appears.

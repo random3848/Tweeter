@@ -31,6 +31,10 @@ import java.time.Instant
  *     null when unspecified.
  * @property iconicTaxonName The iNaturalist group of [animalType], such as "Aves", which decides
  *     its [PostCategory]; empty when unspecified, as for posts shared before it was saved.
+ * @property voteCounts How many users voted for each animal, by its name, on what animal the post
+ *     shows, in the current [voteRound]. The poster's own vote, for [animalType], isn't counted.
+ * @property voteRound How many times the poster reclassified the post: naming another animal
+ *     starts a new round of votes, and votes from earlier rounds no longer count.
  * @throws IllegalArgumentException If [confidence] is outside that range, so that no screen, table
  *     or repository gets a post with one.
  */
@@ -51,7 +55,9 @@ data class Post(
     val timestamp: Instant,
     val animalType: String = "",
     val confidence: Int? = null,
-    val iconicTaxonName: String = ""
+    val iconicTaxonName: String = "",
+    val voteCounts: Map<String, Int> = emptyMap(),
+    val voteRound: Int = 0
 ) {
     init {
         require(confidence == null || confidence in MIN_CONFIDENCE..MAX_CONFIDENCE) {

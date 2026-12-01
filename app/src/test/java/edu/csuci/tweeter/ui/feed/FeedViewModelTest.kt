@@ -3,6 +3,7 @@
 package edu.csuci.tweeter.ui.feed
 
 import edu.csuci.tweeter.data.AccountRepository
+import edu.csuci.tweeter.data.AnimalVote
 import edu.csuci.tweeter.data.BookmarkRepository
 import edu.csuci.tweeter.data.FakeAccountRepository
 import edu.csuci.tweeter.data.FakeBookmarkRepository
@@ -11,11 +12,13 @@ import edu.csuci.tweeter.data.FakeLikeRepository
 import edu.csuci.tweeter.data.FakePostLookup
 import edu.csuci.tweeter.data.FakePostRepository
 import edu.csuci.tweeter.data.FakeProfileRepository
+import edu.csuci.tweeter.data.FakeVoteRepository
 import edu.csuci.tweeter.data.FollowRepository
 import edu.csuci.tweeter.data.LikeRepository
 import edu.csuci.tweeter.data.ListenerBookmarkRepository
 import edu.csuci.tweeter.data.PhotoRepository
 import edu.csuci.tweeter.data.Post
+import edu.csuci.tweeter.data.PostBallot
 import edu.csuci.tweeter.data.PostCategory
 import edu.csuci.tweeter.data.PostDeleter
 import edu.csuci.tweeter.data.PostLookup
@@ -27,10 +30,12 @@ import edu.csuci.tweeter.data.SAMPLE_POSTS
 import edu.csuci.tweeter.data.UnsavableBookmarkRepository
 import edu.csuci.tweeter.data.UnsavableLikeRepository
 import edu.csuci.tweeter.data.UserProfile
+import edu.csuci.tweeter.data.VoteRepository
 import edu.csuci.tweeter.data.assertSamePosts
 import edu.csuci.tweeter.location.GeoPoint
 import edu.csuci.tweeter.location.RoughLocationSource
 import edu.csuci.tweeter.ui.navigation.ShowPostRequest
+import edu.csuci.tweeter.ui.voting.PostVoter
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -75,6 +80,8 @@ private const val FOLLOWED_OLDER_POST_ID = "followed-older"
 private const val FOLLOWER_POST_ID = "follower"
 private const val DELETED_POST_ID = "deleted"
 private const val PHOTO_URL = "https://example.com/jordan.jpg"
+private const val POSSUM = "Possum"
+private const val VOTE_ROUND = 0
 
 class FeedViewModelTest {
     private val showInFeedRequest = ShowPostRequest()
@@ -733,6 +740,37 @@ class FeedViewModelTest {
     }
 
     @Test
+    fun userVotes_holdsUsersVotes() = runTest {
+        val vote = AnimalVote(POSSUM, VOTE_ROUND)
+        val votes = FakeVoteRepository(initialVotes = mapOf(likedPostId to vote))
+
+        val viewModel = feedViewModelFollowingVotes(votes)
+
+        assertEquals(mapOf(likedPostId to vote), viewModel.userVotes.value)
+    }
+
+    @Test
+    fun toggleVote_savesUsersVote() = runTest {
+        val viewModel = feedViewModelFollowingVotes(FakeVoteRepository())
+        val ballot = PostBallot(likedPostId, VOTE_ROUND, userVote = null)
+
+        viewModel.toggleVote(ballot, POSSUM)
+
+        val expected = mapOf(likedPostId to AnimalVote(POSSUM, VOTE_ROUND))
+        assertEquals(expected, viewModel.userVotes.value)
+    }
+
+    @Test
+    fun reclassify_reclassifiesPost() = runTest {
+        val votes = FakeVoteRepository()
+        val viewModel = feedViewModelFollowingVotes(votes)
+
+        viewModel.reclassify(likedPostId, POSSUM)
+
+        assertEquals(mapOf(likedPostId to POSSUM), votes.reclassifiedAnimals.value)
+    }
+
+    @Test
     fun uiState_authorWithPhoto_hasTheirPhotoUrl() = runTest {
         val author = UserProfile.createDefault(FOLLOWED_UID).copy(photoUrl = PHOTO_URL)
         val viewModel = collectedFeedViewModel(profiles = FakeProfileRepository(listOf(author)))
@@ -775,6 +813,7 @@ class FeedViewModelTest {
         account: AccountRepository = FakeAccountRepository(USER_UID),
         follows: FollowRepository = FakeFollowRepository(),
         postsDispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(),
+        votes: VoteRepository = FakeVoteRepository(),
         bookmarks: BookmarkRepository = FakeBookmarkRepository(),
         postLookup: PostLookup = FakePostLookup(SAMPLE_POSTS),
         profiles: ProfileRepository = FakeProfileRepository(),
@@ -782,6 +821,7 @@ class FeedViewModelTest {
     ): FeedViewModel = FeedViewModel(
         postRepository = repository,
         postLiker = PostLiker(likes),
+        postVoter = PostVoter(votes),
         postBookmarker = PostBookmarker(bookmarks),
         postDeleter = PostDeleter(
             postRepository = repository,
@@ -826,6 +866,19 @@ class FeedViewModelTest {
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
+        }
+        return viewModel
+    }
+
+    // The user's votes follow [votes] while the test collects them, as they do in the app while
+    // Feed collects them.
+    private fun TestScope.feedViewModelFollowingVotes(votes: VoteRepository): FeedViewModel {
+        val viewModel = feedViewModel(
+            postsDispatcher = UnconfinedTestDispatcher(testScheduler),
+            votes = votes
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.userVotes.collect()
         }
         return viewModel
     }

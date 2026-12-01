@@ -14,14 +14,17 @@ Layout:
 - `app/src/main/java/edu/csuci/tweeter/data/`: the models (`Post`, `UserProfile`) and the
   repositories screens use through interfaces (`PostRepository`, `ProfileRepository`,
   `AccountRepository`, `PhotoRepository`, `AnimalRepository`, `LikeRepository`,
-  `BookmarkRepository`). `AppContainer` (owned by `TweeterApplication`) creates one Firebase
-  implementation of each, except `AnimalRepository`, which is `INaturalistAnimalRepository`: it
-  asks iNaturalist's API for animals by their common names, which is what posts store
-  (`animalType`), and for what an animal's page shows (`Animal`). A user's likes are documents under
-  `users/{uid}/likes`, saved in one batch with the post's `likeCount`, which the rules check against
-  each other. The posts a user saved are empty documents under `users/{uid}/bookmarks`, which only
-  they can read. Whether the user liked or saved a post depends on who is looking, so screens hold
-  those posts' IDs as sets, not `PostTable` columns. Screens read posts as one `PostTable`, a
+  `VoteRepository`, `BookmarkRepository`). `AppContainer` (owned by `TweeterApplication`) creates
+  one Firebase implementation of each, except `AnimalRepository`, which is
+  `INaturalistAnimalRepository`: it asks iNaturalist's API for animals by their common names,
+  which is what posts store (`animalType`), and for what an animal's page shows (`Animal`). A
+  user's likes are documents under `users/{uid}/likes`, saved in one batch with the post's
+  `likeCount`, which the rules check against each other. Votes on what animal a post shows work
+  the same way: one per user under `users/{uid}/votes`, saved with the post's `voteCounts` (see
+  `docs/animal-identification/README.md`). The posts a user saved are empty documents under
+  `users/{uid}/bookmarks`, which only they can read. Whether the user liked or saved a post
+  depends on who is looking, so screens hold those posts' IDs as sets, not `PostTable` columns.
+  Screens read posts as one `PostTable`, a
   structure of arrays with one array per `Post` field that a screen shows, and keep rows of it
   (`Int` indices) rather than `Post` objects; something that can outlive its table, such as a map
   pin, keeps the post's ID instead. `PostDocument` and `ProfileDocument` map the models to

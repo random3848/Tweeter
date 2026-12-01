@@ -2,19 +2,23 @@
 
 package edu.csuci.tweeter.ui.saved
 
+import edu.csuci.tweeter.data.AnimalVote
 import edu.csuci.tweeter.data.BookmarkRepository
 import edu.csuci.tweeter.data.FakeAccountRepository
 import edu.csuci.tweeter.data.FakeBookmarkRepository
 import edu.csuci.tweeter.data.FakeLikeRepository
 import edu.csuci.tweeter.data.FakePhotoRepository
 import edu.csuci.tweeter.data.FakePostRepository
+import edu.csuci.tweeter.data.FakeVoteRepository
 import edu.csuci.tweeter.data.ListenerBookmarkRepository
+import edu.csuci.tweeter.data.PostBallot
 import edu.csuci.tweeter.data.PostDeleter
 import edu.csuci.tweeter.data.PostRows
 import edu.csuci.tweeter.data.SAMPLE_POSTS
 import edu.csuci.tweeter.ui.feed.PostBookmarker
 import edu.csuci.tweeter.ui.feed.PostLiker
 import edu.csuci.tweeter.ui.navigation.ShowPostRequest
+import edu.csuci.tweeter.ui.voting.PostVoter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,6 +42,8 @@ private const val USER = "user"
 private const val NEWER_SAVED = "newer saved"
 private const val NOT_SAVED = "not saved"
 private const val OLDER_SAVED = "older saved"
+private const val POSSUM = "Possum"
+private const val VOTE_ROUND = 0
 
 class SavedPostsViewModelTest {
     private val showOnMapRequest = ShowPostRequest()
@@ -52,6 +58,9 @@ class SavedPostsViewModelTest {
             SAMPLE_POSTS[2].copy(id = OLDER_SAVED)
         )
     )
+    private val olderSavedVote = AnimalVote(POSSUM, VOTE_ROUND)
+    private val voteRepository =
+        FakeVoteRepository(initialVotes = mapOf(OLDER_SAVED to olderSavedVote))
 
     @Before
     fun useTestMainDispatcher() {
@@ -153,6 +162,32 @@ class SavedPostsViewModelTest {
     }
 
     @Test
+    fun userVotes_holdsUsersVotes() = runTest {
+        val viewModel = collectedSavedPostsViewModel()
+
+        assertEquals(mapOf(OLDER_SAVED to olderSavedVote), viewModel.userVotes.value)
+    }
+
+    @Test
+    fun toggleVote_animalVotedFor_withdrawsUsersVote() = runTest {
+        val viewModel = collectedSavedPostsViewModel()
+        val ballot = PostBallot(OLDER_SAVED, VOTE_ROUND, userVote = POSSUM)
+
+        viewModel.toggleVote(ballot, POSSUM)
+
+        assertEquals(emptyMap<String, AnimalVote>(), viewModel.userVotes.value)
+    }
+
+    @Test
+    fun reclassify_reclassifiesPost() = runTest {
+        val viewModel = collectedSavedPostsViewModel()
+
+        viewModel.reclassify(NEWER_SAVED, POSSUM)
+
+        assertEquals(mapOf(NEWER_SAVED to POSSUM), voteRepository.reclassifiedAnimals.value)
+    }
+
+    @Test
     fun uiState_userLoggedIn_isLoggedIn() = runTest {
         val viewModel = collectedSavedPostsViewModel()
 
@@ -196,6 +231,7 @@ class SavedPostsViewModelTest {
             postRepository = postRepository,
             postBookmarker = PostBookmarker(bookmarks),
             postLiker = PostLiker(likeRepository),
+            postVoter = PostVoter(voteRepository),
             postDeleter = PostDeleter(
                 postRepository = postRepository,
                 photoRepository = FakePhotoRepository(),
@@ -209,6 +245,9 @@ class SavedPostsViewModelTest {
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
+        }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.userVotes.collect()
         }
         return viewModel
     }

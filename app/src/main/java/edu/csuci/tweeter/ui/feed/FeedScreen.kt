@@ -24,6 +24,8 @@ import edu.csuci.tweeter.R
 import edu.csuci.tweeter.ui.CenteredMessage
 import edu.csuci.tweeter.ui.navigation.TweeterTopBar
 import edu.csuci.tweeter.ui.notification.NotificationSetup
+import edu.csuci.tweeter.ui.voting.PostVotes
+import edu.csuci.tweeter.ui.voting.VoteActions
 
 /**
  * The home feed, the screen the app opens to, under the app's top bar.
@@ -32,9 +34,10 @@ import edu.csuci.tweeter.ui.notification.NotificationSetup
  * above them: everyone's by Best, Newest or Top, or, for users who are logged in, those of the
  * users they follow. Picking one shows its first post. A label on each post's photo shows the post
  * on Map, and a heart under it likes the post, or opens Log in for guests, who can't, and a button
- * beside it opens its comments, which guests can read. A bookmark at the right end of that row
- * saves the post for the user to view later, or opens Log in for guests. When another screen asks
- * the feed to show a post, as Map's popup does, the feed scrolls to it, first switching from
+ * beside it opens its comments, which guests can read. Its animal name control votes on the animal
+ * and opens its page, or its voting page while votes disagree. A bookmark at the right end of that
+ * row saves the post for the user to view later, or opens Log in for guests. When another screen
+ * asks the feed to show a post, as Map's popup does, the feed scrolls to it, first switching from
  * Following to everyone's posts, newest first, if a followed user didn't write it. The logged-in
  * user's own posts have a delete button, which asks before deleting. The first time a user is
  * logged in here, the app asks them, once, to let it notify them about posts, such as rare animals
@@ -42,7 +45,9 @@ import edu.csuci.tweeter.ui.notification.NotificationSetup
  *
  * @param onShowOnMap Opens Map, once the post the user chose is requested there.
  * @param onOpenProfile Opens the selected author's profile.
- * @param onLogIn Opens Log in, for a guest who tries to like or save a post or wants to comment.
+ * @param onLogIn Opens Log in, for a guest who tries to like or save a post, vote, or comment.
+ * @param onOpenAnimal Opens the page of the animal with the given name.
+ * @param onOpenVoting Opens the voting page of the post with the given ID.
  * @param modifier Applied to the whole screen.
  * @param topBarActions Buttons on the right of the top bar, such as the profile button.
  * @param feedViewModel Supplies posts and UI state for the feed.
@@ -53,12 +58,15 @@ fun FeedScreen(
     onShowOnMap: () -> Unit,
     onOpenProfile: (String) -> Unit,
     onLogIn: () -> Unit,
+    onOpenAnimal: (String) -> Unit,
+    onOpenVoting: (String) -> Unit,
     modifier: Modifier = Modifier,
     topBarActions: @Composable RowScope.() -> Unit = {},
     feedViewModel: FeedViewModel = viewModel(factory = FeedViewModel.factory)
 ) {
     val uiState by feedViewModel.uiState.collectAsStateWithLifecycle()
     val loggedInUid by feedViewModel.loggedInUid.collectAsStateWithLifecycle()
+    val userVotes by feedViewModel.userVotes.collectAsStateWithLifecycle()
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState()
 
@@ -85,6 +93,15 @@ fun FeedScreen(
     }
     val likePost =
         if (uiState.isLoggedIn) feedViewModel::toggleLike else { _: String -> onLogIn() }
+    val votes = PostVotes(
+        userVotes = userVotes,
+        actions = VoteActions(
+            onToggleVote = feedViewModel::toggleVote,
+            onReclassify = feedViewModel::reclassify,
+            onOpenAnimal = onOpenAnimal,
+            onOpenVoting = onOpenVoting
+        )
+    )
     val bookmarkPost =
         if (uiState.isLoggedIn) feedViewModel::toggleBookmark else { _: String -> onLogIn() }
     Column(modifier = modifier.fillMaxSize()) {
@@ -133,6 +150,7 @@ fun FeedScreen(
                     modifier = bodyModifier,
                     listState = listState,
                     likes = PostLikes(likedPostIds = uiState.likedPostIds, onLike = likePost),
+                    votes = votes,
                     bookmarks = PostBookmarks(
                         bookmarkedPostIds = uiState.bookmarkedPostIds,
                         onBookmark = bookmarkPost
