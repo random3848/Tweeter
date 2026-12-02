@@ -250,6 +250,20 @@ class VotingViewModelTest {
         assertEquals(POSSUM, viewModel.uiState.value.ballot?.userVote)
     }
 
+    @Test
+    fun nameAnimal_namesPostsAnimal() = runTest {
+        val votes = votesOnUnknownPost()
+        val viewModel = collectedVotingViewModel(
+            votes,
+            loggedInUid = AUTHOR_UID,
+            postId = UNKNOWN_POST_ID
+        )
+
+        viewModel.nameAnimal(POSSUM)
+
+        assertEquals(mapOf(UNKNOWN_POST_ID to POSSUM), votes.reclassifiedAnimals.value)
+    }
+
     // The state follows the repositories while the test collects it, as it does in the app while
     // the voting page collects it.
     private fun TestScope.collectedVotingViewModel(

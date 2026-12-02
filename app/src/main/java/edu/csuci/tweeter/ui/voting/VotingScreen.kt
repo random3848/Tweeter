@@ -1,5 +1,6 @@
 package edu.csuci.tweeter.ui.voting
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,8 +55,9 @@ import edu.csuci.tweeter.ui.navigation.BackTopBar
  *
  * While the post shows no animal, because its poster didn't know what it is and no animal has a
  * majority yet, the page asks "What animal is this?" above the rows, says so when nobody has
- * suggested one, and has a button under them, for users other than the poster, that opens the
- * dialog that suggests an animal by voting for it. A guest's button opens Log in.
+ * suggested one, and has a button under the list: the poster's names the animal, which clears the
+ * suggestions, and other users' suggest one by voting for it; a guest's opens Log in. The button,
+ * and the dialog it opens, go away once the post shows an animal or is deleted.
  *
  * @param postId The post whose votes it shows.
  * @param onBack Returns to the screen it was opened from.
@@ -74,7 +76,6 @@ fun VotingScreen(
     viewModel: VotingViewModel = viewModel(factory = VotingViewModel.createFactory(postId))
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var isSuggesting by rememberSaveable { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxSize()) {
         BackTopBar(title = stringResource(R.string.voting_title), onBack = onBack)
         val bodyModifier = Modifier.weight(1f).fillMaxWidth()
@@ -96,13 +97,32 @@ fun VotingScreen(
                 PostVotesList(
                     uiState = uiState,
                     onOpenAnimal = onOpenAnimal,
-                    actions = uiState.voter.pick<VotingActions?>(
-                        forGuest = VotingActions(onVote = { onLogIn() }, onSuggest = onLogIn),
-                        // The poster gets no controls.
-                        forPoster = null,
-                        forUser = VotingActions(
+                    controls = uiState.voter.pick(
+                        forGuest = VotingControls(
+                            onVote = { onLogIn() },
+                            identifyButton = {
+                                IdentifyButton(R.string.animal_vote_suggest, onClick = onLogIn)
+                            }
+                        ),
+                        forPoster = VotingControls(
+                            onVote = null,
+                            identifyButton = {
+                                PickAnimalButton(
+                                    label = R.string.animal_vote_name,
+                                    posterNote = R.string.animal_vote_dialog_name_note,
+                                    onPick = viewModel::nameAnimal
+                                )
+                            }
+                        ),
+                        forUser = VotingControls(
                             onVote = viewModel::toggleVote,
-                            onSuggest = { isSuggesting = true }
+                            identifyButton = {
+                                PickAnimalButton(
+                                    label = R.string.animal_vote_suggest,
+                                    posterNote = null,
+                                    onPick = viewModel::suggestAnimal
+                                )
+                            }
                         )
                     ),
                     modifier = bodyModifier
@@ -110,62 +130,61 @@ fun VotingScreen(
             }
         }
     }
-    if (isSuggesting) {
-        AnimalVoteDialog(
-            posterNote = null,
-            onPick = { animal ->
-                isSuggesting = false
-                viewModel.suggestAnimal(animal)
-            },
-            onDismiss = { isSuggesting = false }
-        )
-    }
 }
 
 /**
- * What a user's voting controls on the page do.
+ * The user's controls on the page.
  *
- * @property onVote A share's arrow, given its animal.
- * @property onSuggest The button that suggests an animal for a post that shows none.
+ * @property onVote A share's arrow, given its animal; null for the poster, who can't vote, so
+ *     their shares have no arrows.
+ * @property identifyButton The button under the list while the post shows no animal.
  */
-private class VotingActions(val onVote: (String) -> Unit, val onSuggest: () -> Unit)
+private class VotingControls(
+    val onVote: ((String) -> Unit)?,
+    val identifyButton: @Composable () -> Unit
+)
 
-// The post's photo, then its shares, and while it shows no animal, the question above them, what
-// to say when there are none, and the button that suggests one under them.
+// The post's photo, then its shares, and while it shows no animal, the question above them and
+// what to say when there are none, with the button that names or suggests one under the list.
 @Composable
 private fun PostVotesList(
     uiState: VotingUiState,
     onOpenAnimal: (String) -> Unit,
-    actions: VotingActions?,
+    controls: VotingControls,
     modifier: Modifier = Modifier
 ) {
-    LazyColumn(modifier = modifier, contentPadding = PaddingValues(bottom = 16.dp)) {
-        item {
-            PhotoCard(imageUri = uiState.imageUri)
+    Column(modifier = modifier) {
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = 16.dp)
+        ) {
+            item {
+                PhotoCard(imageUri = uiState.imageUri)
+            }
+            if (uiState.isAnimalUnknown) {
+                item {
+                    UnknownAnimalQuestion()
+                }
+            }
+            items(uiState.shares, key = { share -> share.animal }) { share ->
+                AnimalShareRow(
+                    share = share,
+                    posterInitials = uiState.posterInitials,
+                    isVotedFor = uiState.ballot?.userVote == share.animal,
+                    onOpenAnimal = onOpenAnimal,
+                    onVote = controls.onVote
+                )
+            }
+            if (uiState.shares.isEmpty()) {
+                item {
+                    NoSuggestionsMessage()
+                }
+            }
         }
+        // Outside the list, whose items keep their saved state after they go, so that a dialog
+        // the button opened closes for good once the post shows an animal.
         if (uiState.isAnimalUnknown) {
-            item {
-                UnknownAnimalQuestion()
-            }
-        }
-        items(uiState.shares, key = { share -> share.animal }) { share ->
-            AnimalShareRow(
-                share = share,
-                posterInitials = uiState.posterInitials,
-                isVotedFor = uiState.ballot?.userVote == share.animal,
-                onOpenAnimal = onOpenAnimal,
-                onVote = actions?.onVote
-            )
-        }
-        if (uiState.shares.isEmpty()) {
-            item {
-                NoSuggestionsMessage()
-            }
-        }
-        if (uiState.isAnimalUnknown && actions != null) {
-            item {
-                SuggestAnimalButton(onClick = actions.onSuggest)
-            }
+            controls.identifyButton()
         }
     }
 }
@@ -192,13 +211,35 @@ private fun NoSuggestionsMessage() {
     )
 }
 
+// The button under the list of a post that shows no animal, and the dialog it opens to pick one;
+// [posterNote] tells the poster what naming it does.
 @Composable
-private fun SuggestAnimalButton(onClick: () -> Unit) {
+private fun PickAnimalButton(
+    @StringRes label: Int,
+    @StringRes posterNote: Int?,
+    onPick: (String) -> Unit
+) {
+    var isPickingAnimal by rememberSaveable { mutableStateOf(false) }
+    IdentifyButton(label = label, onClick = { isPickingAnimal = true })
+    if (isPickingAnimal) {
+        AnimalVoteDialog(
+            posterNote = posterNote,
+            onPick = { animal ->
+                isPickingAnimal = false
+                onPick(animal)
+            },
+            onDismiss = { isPickingAnimal = false }
+        )
+    }
+}
+
+@Composable
+private fun IdentifyButton(@StringRes label: Int, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
-        Text(stringResource(R.string.animal_vote_suggest))
+        Text(stringResource(label))
     }
 }
 

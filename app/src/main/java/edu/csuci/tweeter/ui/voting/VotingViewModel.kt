@@ -124,6 +124,14 @@ class VotingViewModel(
         viewModelScope.launch { postVoter.voteFor(ballot, animal) }
     }
 
+    /**
+     * Has the user's post, which shows no animal, name [animal], which clears the animals others
+     * suggested ([PostVoter.reclassify]).
+     */
+    fun nameAnimal(animal: String) {
+        viewModelScope.launch { postVoter.reclassify(postId, animal) }
+    }
+
     private fun votedPostIn(posts: PostTable): VotedPost? {
         val row = posts.rowOf(postId) ?: return null
         return VotedPost(
