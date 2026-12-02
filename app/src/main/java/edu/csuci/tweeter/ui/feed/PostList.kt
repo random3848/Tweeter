@@ -96,7 +96,6 @@ internal fun PostList(
     bookmarks: PostBookmarks,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
-    authorPhotoUrls: Map<String, String> = emptyMap(),
     header: (@Composable () -> Unit)? = null
 ) {
     when {
@@ -124,7 +123,6 @@ internal fun PostList(
                 likes = likes,
                 votes = votes,
                 bookmarks = bookmarks,
-                authorPhotoUrls = authorPhotoUrls,
                 header = header,
                 modifier = modifier
             )
@@ -175,7 +173,6 @@ private fun PostItems(
     likes: PostLikes,
     votes: PostVotes,
     bookmarks: PostBookmarks,
-    authorPhotoUrls: Map<String, String>,
     header: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier
 ) {
@@ -196,9 +193,9 @@ private fun PostItems(
             val authorUid = posts.authorUid(row)
             PostHeader(
                 postId = postId,
-                avatarInitials = posts.avatarInitials(row),
-                avatarPhotoUrl = authorPhotoUrls[authorUid].orEmpty(),
-                username = posts.username(row),
+                avatarInitials = posts.authorInitials(row),
+                avatarPhotoUrl = posts.authorPhotoUrl(row),
+                username = posts.authorName(row),
                 details = postDetailsText(posts.locationName(row), posts.timestampMillis(row)),
                 authorUid = authorUid,
                 // A guest's ID is null, and a post shared while logged out has no author, so

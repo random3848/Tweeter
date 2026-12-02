@@ -28,14 +28,12 @@ private const val POST_ID = "post"
 private const val USER_UID = "maya"
 private const val USERNAME = "maya.k"
 private const val COMMENT_TEXT = "Nice hawk!"
+private const val NEW_USERNAME = "Maya Kim"
+private const val PROFILELESS_UID = "jordan"
 
 class CommentsViewModelTest {
     private val commentRepository = FakeCommentRepository()
-    private val profileRepository = FakeProfileRepository(
-        profiles = listOf(
-            UserProfile(uid = USER_UID, displayName = USERNAME, bio = "", photoUrl = "")
-        )
-    )
+    private val profileRepository = FakeProfileRepository(profiles = listOf(usersProfile()))
 
     @Before
     fun useTestMainDispatcher() {
@@ -78,9 +76,32 @@ class CommentsViewModelTest {
 
         viewModel.sendComment()
 
-        val comment = viewModel.uiState.value.comments.single()
+        val uiState = viewModel.uiState.value
+        val comment = uiState.comments.single()
         assertEquals(COMMENT_TEXT, comment.text)
-        assertEquals(USERNAME, comment.username)
+        assertEquals(USERNAME, uiState.authorNames[comment.authorUid])
+    }
+
+    @Test
+    fun uiState_commenterRenames_showsNewNameOnEarlierComments() = runTest {
+        val viewModel = collectedCommentsViewModel(loggedInUid = USER_UID)
+        commentBy(USER_UID)
+
+        profileRepository.saveProfile(usersProfile().copy(displayName = NEW_USERNAME))
+
+        assertEquals(NEW_USERNAME, viewModel.uiState.value.authorNames[USER_UID])
+    }
+
+    @Test
+    fun uiState_commenterWithoutProfile_showsDefaultName() = runTest {
+        val viewModel = collectedCommentsViewModel(loggedInUid = USER_UID)
+
+        commentBy(PROFILELESS_UID)
+
+        assertEquals(
+            UserProfile.DEFAULT_DISPLAY_NAME,
+            viewModel.uiState.value.authorNames[PROFILELESS_UID]
+        )
     }
 
     @Test
@@ -122,6 +143,14 @@ class CommentsViewModelTest {
         viewModel.changeDraft("a".repeat(Comment.MAX_LENGTH + 1))
 
         assertEquals(Comment.MAX_LENGTH, viewModel.draft.length)
+    }
+
+    private fun usersProfile(): UserProfile =
+        UserProfile(uid = USER_UID, displayName = USERNAME, bio = "", photoUrl = "")
+
+    // A comment on the post by user [uid].
+    private suspend fun commentBy(uid: String) {
+        commentRepository.addComment(POST_ID, authorUid = uid, text = COMMENT_TEXT)
     }
 
     private fun commentsViewModel(loggedInUid: String?): CommentsViewModel = CommentsViewModel(

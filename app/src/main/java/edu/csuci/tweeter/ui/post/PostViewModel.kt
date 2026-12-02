@@ -22,7 +22,6 @@ import edu.csuci.tweeter.data.PhotoUploadException
 import edu.csuci.tweeter.data.Post
 import edu.csuci.tweeter.data.PostRepository
 import edu.csuci.tweeter.data.ProfileRepository
-import edu.csuci.tweeter.data.UserProfile
 import edu.csuci.tweeter.data.deleteUnusedPhoto
 import edu.csuci.tweeter.data.getLoggedInProfile
 import edu.csuci.tweeter.location.ExifLocationReader
@@ -326,7 +325,7 @@ class PostViewModel(
                     },
                     addPost = { uploadedUrl, author ->
                         postRepository.addPost(
-                            newPost(uploadedUrl, point, author, caption, animalType, confidence)
+                            newPost(uploadedUrl, point, author.uid, caption, animalType, confidence)
                         )
                     }
                 )
@@ -365,15 +364,13 @@ class PostViewModel(
     private fun newPost(
         photoUrl: String,
         point: GeoPoint,
-        author: UserProfile,
+        authorUid: String,
         caption: String,
         animalType: String,
         confidence: Int?
     ): Post = Post(
         id = UUID.randomUUID().toString(),
-        authorUid = author.uid,
-        username = author.displayName,
-        avatar = author.avatar,
+        authorUid = authorUid,
         locationName = "",
         latitude = point.latitude,
         longitude = point.longitude,

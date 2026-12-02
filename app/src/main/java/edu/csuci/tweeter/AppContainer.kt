@@ -35,6 +35,7 @@ import edu.csuci.tweeter.data.PostDeleter
 import edu.csuci.tweeter.data.PostLookup
 import edu.csuci.tweeter.data.PostRepository
 import edu.csuci.tweeter.data.PrivacyRepository
+import edu.csuci.tweeter.data.ProfileJoiningPostRepository
 import edu.csuci.tweeter.data.ProfileRepository
 import edu.csuci.tweeter.data.ProfileSaver
 import edu.csuci.tweeter.data.ReportRepository
@@ -126,24 +127,30 @@ class AppContainer(private val context: Context) {
         )
     }
 
-    // Firestore's posts, as their own type for [startReadingPostsForFeed], which needs their post
-    // table to be the one flow every screen shares.
-    private val firestorePostRepository: FirestorePostRepository by lazy {
-        FirestorePostRepository(
-            guestSignIn = guestSignIn,
-            firestore = FirebaseFirestore.getInstance(),
-            access = postAccess,
+    // The posts as their own type for [startReadingPostsForFeed], which needs their post table to
+    // be the one flow every screen shares.
+    private val profileJoiningPostRepository: ProfileJoiningPostRepository by lazy {
+        ProfileJoiningPostRepository(
+            posts = FirestorePostRepository(
+                guestSignIn = guestSignIn,
+                firestore = FirebaseFirestore.getInstance(),
+                access = postAccess,
+                scope = applicationScope,
+                dispatcher = Dispatchers.Default
+            ),
+            profiles = profileRepository,
             scope = applicationScope,
             dispatcher = Dispatchers.Default
         )
     }
 
     /**
-     * Every post in the app, stored in Firestore. Its post table is one listener shared by every
-     * screen, parsed on [Dispatchers.Default].
+     * Every post in the app, stored in Firestore, with its author's name and photo as their
+     * profile has them now. Its post table is one listener on posts and one on profiles, shared by
+     * every screen and parsed and joined on [Dispatchers.Default].
      */
     val postRepository: PostRepository
-        get() = firestorePostRepository
+        get() = profileJoiningPostRepository
 
     /**
      * Every user's profile, stored in Firestore. Search's list of every profile signs a guest in
@@ -426,7 +433,7 @@ class AppContainer(private val context: Context) {
      */
     fun startReadingPostsForFeed() {
         applicationScope.launch {
-            firestorePostRepository.getPostTable()
+            profileJoiningPostRepository.getPostTable()
                 .keepCollectedFor(applicationScope, FIRST_SCREEN_HOLD_MILLIS)
         }
     }

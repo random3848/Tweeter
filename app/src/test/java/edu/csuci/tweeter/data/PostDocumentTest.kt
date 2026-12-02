@@ -25,6 +25,13 @@ class PostDocumentTest {
     }
 
     @Test
+    fun fieldsOf_post_storesNoCopyOfAuthorsProfile() {
+        val fields = PostDocument.fieldsOf(post)
+
+        assertFalse(fields.keys.any { it in COPIED_PROFILE_FIELDS })
+    }
+
+    @Test
     fun fieldsOf_noAuthor_leavesOutAuthorUid() {
         val fields = PostDocument.fieldsOf(post.copy(authorUid = ""))
 
@@ -56,7 +63,6 @@ class PostDocumentTest {
     @Test
     fun toPost_onlyRequiredFields_fillsDefaults() {
         val fields = mapOf(
-            "username" to "maya.k",
             "latitude" to 34L,
             "longitude" to -119.04,
             "imageUri" to "https://example.com/photo.jpg",
@@ -69,8 +75,6 @@ class PostDocumentTest {
             Post(
                 id = "id",
                 authorUid = "",
-                username = "maya.k",
-                avatar = Avatar(initials = "M"),
                 locationName = "",
                 latitude = 34.0,
                 longitude = -119.04,
@@ -123,10 +127,10 @@ class PostDocumentTest {
     }
 
     @Test
-    fun toPost_missingUsername_returnsNull() {
-        val fields = storedFieldsOf(post) - "username"
+    fun toPost_olderPostWithCopyOfAuthorsProfile_ignoresIt() {
+        val fields = storedFieldsOf(post) + COPIED_PROFILE_FIELDS.associateWith { "maya.k" }
 
-        assertNull(PostDocument.toPost(post.id, Field.entries.readFrom(fields)))
+        assertEquals(post, PostDocument.toPost(post.id, Field.entries.readFrom(fields)))
     }
 
     @Test
@@ -219,5 +223,8 @@ class PostDocumentTest {
         const val RACCOON = "Raccoon"
         const val POSSUM = "Possum"
         const val COYOTE = "Coyote"
+
+        // What posts stored of their author's profile before they showed the profile itself.
+        val COPIED_PROFILE_FIELDS = setOf("username", "avatarInitials")
     }
 }

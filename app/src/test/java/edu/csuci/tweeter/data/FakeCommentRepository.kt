@@ -31,7 +31,7 @@ class FakeCommentRepository : CommentRepository {
         commentsByPost.map { it[postId].orEmpty() }
     }
 
-    override suspend fun addComment(postId: String, author: UserProfile, text: String) {
+    override suspend fun addComment(postId: String, authorUid: String, text: String) {
         if (failsToAdd) {
             throw CommentException(IllegalStateException("The server rejected the comment"))
         }
@@ -44,8 +44,7 @@ class FakeCommentRepository : CommentRepository {
 
         val comment = Comment(
             id = commentId,
-            authorUid = author.uid,
-            username = author.displayName,
+            authorUid = authorUid,
             text = text,
             timestamp = Instant.EPOCH
         )
