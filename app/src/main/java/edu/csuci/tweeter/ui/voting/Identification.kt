@@ -16,10 +16,6 @@ internal enum class Identification {
     /** Some votes name another animal than the one the post shows. */
     DISPUTED;
 
-    /** Whether the post shows an animal, which a vote can agree with. */
-    val hasShownAnimal: Boolean
-        get() = this != UNKNOWN
-
     /**
      * Whether a post that shows [shownAnimal] and whose poster named [posterAnimal] has its name
      * control open the animal's page, rather than the post's voting page: only while every vote

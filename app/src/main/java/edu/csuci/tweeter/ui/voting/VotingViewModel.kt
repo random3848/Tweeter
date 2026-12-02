@@ -117,13 +117,11 @@ class VotingViewModel(
 
     /**
      * Votes for [animal], one the user suggests the post shows, instead of the user's current
-     * vote, unless that already names it or a change to the post's votes is still being saved.
+     * vote, which it keeps if it already names [animal] ([PostVoter.voteFor]).
      */
     fun suggestAnimal(animal: String) {
         val ballot = uiState.value.ballot ?: return
-        // Toggling the animal the vote already names would take the vote back.
-        if (ballot.userVote == animal) return
-        viewModelScope.launch { postVoter.toggleVote(ballot, animal) }
+        viewModelScope.launch { postVoter.voteFor(ballot, animal) }
     }
 
     private fun votedPostIn(posts: PostTable): VotedPost? {

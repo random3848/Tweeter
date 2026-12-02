@@ -61,6 +61,24 @@ class PostVoterTest {
     }
 
     @Test
+    fun voteFor_animalAlreadyVotedFor_keepsVote() = runTest {
+        val votes = votesWithUsersVoteFor(POSSUM)
+
+        PostVoter(votes).voteFor(ballotOf(POST_ID, userVote = POSSUM), POSSUM)
+
+        assertEquals(mapOf(POST_ID to AnimalVote(POSSUM, ROUND)), votes.getVotes().first())
+    }
+
+    @Test
+    fun voteFor_otherAnimal_movesVoteToIt() = runTest {
+        val votes = votesWithUsersVoteFor(RACCOON)
+
+        PostVoter(votes).voteFor(ballotOf(POST_ID, userVote = RACCOON), POSSUM)
+
+        assertEquals(mapOf(POST_ID to AnimalVote(POSSUM, ROUND)), votes.getVotes().first())
+    }
+
+    @Test
     fun toggleVote_notSaved_doesNotThrow() = runTest {
         val votes = UnsavableVoteRepository()
 

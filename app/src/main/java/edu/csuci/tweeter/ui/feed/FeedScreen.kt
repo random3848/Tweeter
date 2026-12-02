@@ -90,6 +90,7 @@ fun FeedScreen(
         userVotes = userVotes,
         actions = VoteActions(
             onToggleVote = feedViewModel::toggleVote,
+            onVoteFor = feedViewModel::voteFor,
             onReclassify = feedViewModel::reclassify,
             onOpenAnimal = onOpenAnimal,
             onOpenVoting = onOpenVoting

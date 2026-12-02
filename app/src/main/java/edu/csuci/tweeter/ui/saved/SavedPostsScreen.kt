@@ -71,6 +71,7 @@ fun SavedPostsScreen(
                 userVotes = userVotes,
                 actions = VoteActions(
                     onToggleVote = viewModel::toggleVote,
+                    onVoteFor = viewModel::voteFor,
                     onReclassify = viewModel::reclassify,
                     onOpenAnimal = onOpenAnimal,
                     onOpenVoting = onOpenVoting

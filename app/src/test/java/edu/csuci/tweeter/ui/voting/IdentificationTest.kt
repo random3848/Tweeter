@@ -56,16 +56,6 @@ class IdentificationTest {
     }
 
     @Test
-    fun hasShownAnimal_unknown_isFalse() {
-        assertFalse(Identification.UNKNOWN.hasShownAnimal)
-    }
-
-    @Test
-    fun hasShownAnimal_agreedOrDisputed_isTrue() {
-        assertTrue(Identification.AGREED.hasShownAnimal && Identification.DISPUTED.hasShownAnimal)
-    }
-
-    @Test
     fun opensAnimalPage_namedPostAgreedOnPosterAnimal_isTrue() {
         val identification = identificationOf(RACCOON, emptyMap())
 
