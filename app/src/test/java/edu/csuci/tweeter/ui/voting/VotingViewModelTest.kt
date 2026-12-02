@@ -29,12 +29,15 @@ import org.junit.Before
 import org.junit.Test
 
 private const val POST_ID = "raccoon post"
+private const val UNKNOWN_POST_ID = "unknown animal post"
 private const val USER_UID = "maya"
 private const val AUTHOR_UID = "jordan"
 private const val AUTHOR_INITIALS = "JR"
 private const val PHOTO_URL = "https://example.com/raccoon.jpg"
 private const val RACCOON = "Raccoon"
 private const val POSSUM = "Possum"
+private const val COYOTE = "Coyote"
+private const val NO_ANIMAL = ""
 private const val ROUND = 2
 
 class VotingViewModelTest {
@@ -47,7 +50,8 @@ class VotingViewModelTest {
                 imageUri = PHOTO_URL,
                 animalType = RACCOON,
                 voteRound = ROUND
-            )
+            ),
+            SAMPLE_POSTS[1].copy(id = UNKNOWN_POST_ID, animalType = NO_ANIMAL)
         ) + SAMPLE_POSTS
     )
 
@@ -196,14 +200,79 @@ class VotingViewModelTest {
         assertEquals(RACCOON, viewModel.uiState.value.ballot?.userVote)
     }
 
+    @Test
+    fun uiState_namedPost_isNotAnimalUnknown() = runTest {
+        val viewModel = collectedVotingViewModel()
+
+        assertFalse(viewModel.uiState.value.isAnimalUnknown)
+    }
+
+    @Test
+    fun uiState_unknownPostWithoutMajority_isAnimalUnknown() = runTest {
+        val tie = mapOf(POSSUM to 1, COYOTE to 1)
+        val votes = votesOnUnknownPost(voteCounts = tie)
+
+        val viewModel = collectedVotingViewModel(votes, postId = UNKNOWN_POST_ID)
+
+        assertTrue(viewModel.uiState.value.isAnimalUnknown)
+    }
+
+    @Test
+    fun uiState_unknownPostWithMajority_isNotAnimalUnknown() = runTest {
+        val majority = mapOf(POSSUM to 2, COYOTE to 1)
+        val votes = votesOnUnknownPost(voteCounts = majority)
+
+        val viewModel = collectedVotingViewModel(votes, postId = UNKNOWN_POST_ID)
+
+        assertFalse(viewModel.uiState.value.isAnimalUnknown)
+    }
+
+    @Test
+    fun suggestAnimal_noVote_votesForAnimal() = runTest {
+        val viewModel = collectedVotingViewModel(votesOnUnknownPost(), postId = UNKNOWN_POST_ID)
+
+        viewModel.suggestAnimal(POSSUM)
+
+        assertEquals(listOf(POSSUM), viewModel.uiState.value.shares.map { it.animal })
+        assertEquals(POSSUM, viewModel.uiState.value.ballot?.userVote)
+    }
+
+    @Test
+    fun suggestAnimal_animalVotedFor_keepsVote() = runTest {
+        val votes = votesOnUnknownPost(
+            voteCounts = mapOf(POSSUM to 1),
+            userVote = AnimalVote(POSSUM, round = 0)
+        )
+        val viewModel = collectedVotingViewModel(votes, postId = UNKNOWN_POST_ID)
+
+        viewModel.suggestAnimal(POSSUM)
+
+        assertEquals(POSSUM, viewModel.uiState.value.ballot?.userVote)
+    }
+
+    @Test
+    fun nameAnimal_namesPostsAnimal() = runTest {
+        val votes = votesOnUnknownPost()
+        val viewModel = collectedVotingViewModel(
+            votes,
+            loggedInUid = AUTHOR_UID,
+            postId = UNKNOWN_POST_ID
+        )
+
+        viewModel.nameAnimal(POSSUM)
+
+        assertEquals(mapOf(UNKNOWN_POST_ID to POSSUM), votes.reclassifiedAnimals.value)
+    }
+
     // The state follows the repositories while the test collects it, as it does in the app while
     // the voting page collects it.
     private fun TestScope.collectedVotingViewModel(
         votes: VoteRepository = votesOnPost(),
-        loggedInUid: String? = USER_UID
+        loggedInUid: String? = USER_UID,
+        postId: String = POST_ID
     ): VotingViewModel {
         val viewModel = VotingViewModel(
-            postId = POST_ID,
+            postId = postId,
             postRepository = postRepository,
             postVoter = PostVoter(votes),
             accountRepository = FakeAccountRepository(initialUid = loggedInUid),
@@ -223,5 +292,14 @@ class VotingViewModelTest {
     ) = FakeVoteRepository(
         initialVotes = userVote?.let { mapOf(POST_ID to it) }.orEmpty(),
         initialTallies = mapOf(POST_ID to VoteTally(RACCOON, ROUND, voteCounts))
+    )
+
+    // The votes on the post that names no animal, in its first round, with the user's [userVote].
+    private fun votesOnUnknownPost(
+        voteCounts: Map<String, Int> = emptyMap(),
+        userVote: AnimalVote? = null
+    ) = FakeVoteRepository(
+        initialVotes = userVote?.let { mapOf(UNKNOWN_POST_ID to it) }.orEmpty(),
+        initialTallies = mapOf(UNKNOWN_POST_ID to VoteTally(NO_ANIMAL, round = 0, voteCounts))
     )
 }

@@ -332,6 +332,11 @@ class FeedViewModel(
         viewModelScope.launch { postVoter.toggleVote(ballot, animal) }
     }
 
+    /** Votes for [animal] instead of the [ballot]'s vote, keeping it if it names [animal]. */
+    fun voteFor(ballot: PostBallot, animal: String) {
+        viewModelScope.launch { postVoter.voteFor(ballot, animal) }
+    }
+
     /**
      * Has the user's post with [postId] name [animal] instead, which clears its votes, unless a
      * change to its votes is still being saved.

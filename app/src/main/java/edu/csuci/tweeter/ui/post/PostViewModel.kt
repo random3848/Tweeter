@@ -303,6 +303,9 @@ class PostViewModel(
      * [locationStatus] says it was taken, by the logged-in user, then forgets the photo. Ignored
      * while one runs, while [photoUri] is null, or until the location is known. Fails if nobody
      * is logged in.
+     *
+     * A blank [animalType] posts a photo of an animal the user doesn't know, which asks others
+     * what it is; [confidence], which is about a named animal, is then left out.
      */
     fun uploadPhoto(caption: String, animalType: String, confidence: Int?) {
         val uri = photo.uri
@@ -383,7 +386,7 @@ class PostViewModel(
         // Firestore replaces this with the time it receives the post.
         timestamp = Instant.now(),
         animalType = animalType,
-        confidence = confidence
+        confidence = confidence.takeIf { animalType.isNotBlank() }
     )
 
     /** Creates ViewModels using the app's shared repositories. */
