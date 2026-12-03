@@ -81,7 +81,7 @@ fun SettingsScreen(
         ) {
             PrivacySettingsContent(
                 state = privacy,
-                enabled = status == SettingsStatus.READY || status == SettingsStatus.FAILED,
+                enabled = status.canChangeSettings,
                 onPrivateChange = privacyViewModel::setPrivate,
                 onRetry = privacyViewModel::retry,
                 onOpenFollowRequests = onOpenFollowRequests

@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
  *
  * @property isPrivate The confirmed setting, or null while loading.
  * @property requests The profiles of pending requesters.
- * @property isChanging Whether write is running.
+ * @property isChanging Whether a write is running.
  * @property requestsLoading Whether requests are loading.
  * @property privacyFailed Whether reading the privacy setting failed.
  * @property requestsFailed Whether reading requests failed.
@@ -64,11 +64,6 @@ class PrivacySettingsViewModel(
     private var ownerUid: String? = null
     private var changeJob: Job? = null
 
-    private enum class ChangeAction {
-        SAVE_PRIVACY,
-        RESPOND_TO_REQUEST
-    }
-
     /** The privacy setting, requests and operation status. */
     val uiState = _uiState.asStateFlow()
 
@@ -100,7 +95,11 @@ class PrivacySettingsViewModel(
         val uid = ownerUid ?: return
 
         if (confirmed != isPrivate) {
-            change(ChangeAction.SAVE_PRIVACY) {
+            change(
+                setFailed = { state, failed ->
+                    state.copy(privacySaveFailed = failed)
+                }
+            ) {
                 privacyRepository.setPrivate(isPrivate)
 
                 if (ownerUid == uid) {
@@ -113,7 +112,11 @@ class PrivacySettingsViewModel(
     /** Accepts the selected pending requester. */
     fun accept(requesterUid: String) {
         if (uiState.value.requests.any { it.uid == requesterUid }) {
-            change(ChangeAction.RESPOND_TO_REQUEST) {
+            change(
+                setFailed = { state, failed ->
+                    state.copy(requestActionFailed = failed)
+                }
+            ) {
                 privacyRepository.acceptRequest(requesterUid)
             }
         }
@@ -122,7 +125,11 @@ class PrivacySettingsViewModel(
     /** Declines the selected pending requester. */
     fun decline(requesterUid: String) {
         if (uiState.value.requests.any { it.uid == requesterUid }) {
-            change(ChangeAction.RESPOND_TO_REQUEST) {
+            change(
+                setFailed = { state, failed ->
+                    state.copy(requestActionFailed = failed)
+                }
+            ) {
                 privacyRepository.declineRequest(requesterUid)
             }
         }
@@ -179,7 +186,10 @@ class PrivacySettingsViewModel(
         }
     }
 
-    private fun change(action: ChangeAction, operation: suspend () -> Unit) {
+    private fun change(
+        setFailed: (PrivacySettingsState, Boolean) -> PrivacySettingsState,
+        operation: suspend () -> Unit
+    ) {
         val uid = ownerUid ?: return
 
         if (accountRepository.loggedInUid.value != uid || uiState.value.isChanging) {
@@ -187,21 +197,7 @@ class PrivacySettingsViewModel(
         }
 
         _uiState.update { state ->
-            when (action) {
-                ChangeAction.SAVE_PRIVACY -> {
-                    state.copy(
-                        isChanging = true,
-                        privacySaveFailed = false
-                    )
-                }
-
-                ChangeAction.RESPOND_TO_REQUEST -> {
-                    state.copy(
-                        isChanging = true,
-                        requestActionFailed = false
-                    )
-                }
-            }
+            setFailed(state, false).copy(isChanging = true)
         }
 
         changeJob = viewModelScope.launch {
@@ -210,23 +206,11 @@ class PrivacySettingsViewModel(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                Log.e("PrivacySettings", "Could not complete $action", error)
+                Log.e("PrivacySettings", "Could not update account privacy or requests", error)
 
                 if (ownerUid == uid) {
                     _uiState.update { state ->
-                        when (action) {
-                            ChangeAction.SAVE_PRIVACY -> {
-                                state.copy(
-                                    privacySaveFailed = true
-                                )
-                            }
-
-                            ChangeAction.RESPOND_TO_REQUEST -> {
-                                state.copy(
-                                    requestActionFailed = true
-                                )
-                            }
-                        }
+                        setFailed(state, true)
                     }
                 }
             } finally {

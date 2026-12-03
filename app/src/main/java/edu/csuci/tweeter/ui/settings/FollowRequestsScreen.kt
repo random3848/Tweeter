@@ -35,8 +35,8 @@ import edu.csuci.tweeter.ui.profile.ProfileAvatar
  *
  * @param onBack Returns to Settings.
  * @param privacyViewModel The privacy ViewModel shared with Settings.
+ * @param enabled Whether account actions are available.
  * @param modifier Applied to the whole screen.
- *  @param enabled Whether account actions are available.
  */
 @Composable
 fun FollowRequestsScreen(

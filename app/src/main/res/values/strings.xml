@@ -282,7 +282,7 @@
     <string name="settings_privacy_load_failed">Could not load account privacy.</string>
     <string name="settings_privacy_save_failed">Could not save your change. Please try again.</string>
     <string name="settings_follow_requests">Follow requests</string>
-    <string name="settings_no_requests">No follow requests.</string>
+    <string name="settings_no_requests">No pending follow requests.</string>
     <string name="settings_requests_failed">Could not load follow requests.</string>
     <string name="settings_accept">Accept</string>
     <string name="settings_decline">Decline</string>

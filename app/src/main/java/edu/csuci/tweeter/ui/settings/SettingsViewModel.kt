@@ -32,6 +32,10 @@ enum class SettingsStatus {
     LOGGED_OUT
 }
 
+/** Whether settings actions are available. */
+internal val SettingsStatus.canChangeSettings: Boolean
+    get() = this == SettingsStatus.READY || this == SettingsStatus.FAILED
+
 /**
  * Account actions and preferences available from Settings.
  *
