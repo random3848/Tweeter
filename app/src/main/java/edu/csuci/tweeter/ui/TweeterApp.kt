@@ -55,7 +55,9 @@ import edu.csuci.tweeter.ui.saved.SavedPostsRoute
 import edu.csuci.tweeter.ui.saved.addSavedPostsScreen
 import edu.csuci.tweeter.ui.search.SearchRoute
 import edu.csuci.tweeter.ui.search.addSearchScreen
+import edu.csuci.tweeter.ui.settings.FollowRequestsRoute
 import edu.csuci.tweeter.ui.settings.SettingsRoute
+import edu.csuci.tweeter.ui.settings.addFollowRequestsScreen
 import edu.csuci.tweeter.ui.settings.addSettingsScreen
 import edu.csuci.tweeter.ui.voting.VotingRoute
 import edu.csuci.tweeter.ui.voting.addVotingScreen
@@ -340,8 +342,23 @@ private fun TweeterNavHost(
                 if (!navController.popBackStack(ProfileRoute, inclusive = false)) {
                     navController.navigateUp()
                 }
+            },
+            onOpenFollowRequests = {
+                navController.navigate(FollowRequestsRoute) {
+                    launchSingleTop = true
+                }
             }
         )
+
+        addFollowRequestsScreen(
+            onBack = {
+                navController.popBackStack<FollowRequestsRoute>(inclusive = true)
+            },
+            settingsEntry = {
+                navController.getBackStackEntry(SettingsRoute)
+            }
+        )
+
         addLogInScreen(
             onBack = { navController.navigateUp() },
             onAuthenticated = { navController.popBackStack() }

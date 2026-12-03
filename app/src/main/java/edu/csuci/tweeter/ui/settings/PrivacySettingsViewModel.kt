@@ -31,16 +31,20 @@ import kotlinx.coroutines.launch
  * @property requestsLoading Whether requests are loading.
  * @property privacyFailed Whether reading the privacy setting failed.
  * @property requestsFailed Whether reading requests failed.
- * @property actionFailed Whether saving or responding to a request failed.
+ * @property privacySaveFailed Whether saving account privacy failed.
+ * @property requestActionFailed Whether accepting or declining a request failed.
+ * @property isLoggedIn Whether an owner is logged in, or null before the account is checked.
  */
 data class PrivacySettingsState(
+    val isLoggedIn: Boolean? = null,
     val isPrivate: Boolean? = null,
     val requests: List<UserProfile> = emptyList(),
     val isChanging: Boolean = false,
     val requestsLoading: Boolean = true,
     val privacyFailed: Boolean = false,
     val requestsFailed: Boolean = false,
-    val actionFailed: Boolean = false
+    val privacySaveFailed: Boolean = false,
+    val requestActionFailed: Boolean = false
 )
 
 /**
@@ -69,7 +73,9 @@ class PrivacySettingsViewModel(
                 .collectLatest { uid ->
                     changeJob?.cancel()
                     ownerUid = uid
-                    _uiState.value = PrivacySettingsState()
+                    _uiState.value = PrivacySettingsState(
+                        isLoggedIn = uid != null
+                    )
 
                     if (uid != null) {
                         observeOwner(uid)
@@ -89,7 +95,11 @@ class PrivacySettingsViewModel(
         val uid = ownerUid ?: return
 
         if (confirmed != isPrivate) {
-            change {
+            change(
+                setFailed = { state, failed ->
+                    state.copy(privacySaveFailed = failed)
+                }
+            ) {
                 privacyRepository.setPrivate(isPrivate)
 
                 if (ownerUid == uid) {
@@ -102,7 +112,11 @@ class PrivacySettingsViewModel(
     /** Accepts the selected pending requester. */
     fun accept(requesterUid: String) {
         if (uiState.value.requests.any { it.uid == requesterUid }) {
-            change {
+            change(
+                setFailed = { state, failed ->
+                    state.copy(requestActionFailed = failed)
+                }
+            ) {
                 privacyRepository.acceptRequest(requesterUid)
             }
         }
@@ -111,7 +125,11 @@ class PrivacySettingsViewModel(
     /** Declines the selected pending requester. */
     fun decline(requesterUid: String) {
         if (uiState.value.requests.any { it.uid == requesterUid }) {
-            change {
+            change(
+                setFailed = { state, failed ->
+                    state.copy(requestActionFailed = failed)
+                }
+            ) {
                 privacyRepository.declineRequest(requesterUid)
             }
         }
@@ -168,15 +186,18 @@ class PrivacySettingsViewModel(
         }
     }
 
-    private fun change(operation: suspend () -> Unit) {
+    private fun change(
+        setFailed: (PrivacySettingsState, Boolean) -> PrivacySettingsState,
+        operation: suspend () -> Unit
+    ) {
         val uid = ownerUid ?: return
 
         if (accountRepository.loggedInUid.value != uid || uiState.value.isChanging) {
             return
         }
 
-        _uiState.update {
-            it.copy(isChanging = true, actionFailed = false)
+        _uiState.update { state ->
+            setFailed(state, false).copy(isChanging = true)
         }
 
         changeJob = viewModelScope.launch {
@@ -185,10 +206,12 @@ class PrivacySettingsViewModel(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                Log.e("PrivacySettings", "Could not update privacy", error)
+                Log.e("PrivacySettings", "Could not update account privacy or requests", error)
 
                 if (ownerUid == uid) {
-                    _uiState.update { it.copy(actionFailed = true) }
+                    _uiState.update { state ->
+                        setFailed(state, true)
+                    }
                 }
             } finally {
                 if (ownerUid == uid) {

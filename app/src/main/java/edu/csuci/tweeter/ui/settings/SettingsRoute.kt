@@ -13,12 +13,18 @@ object SettingsRoute
  *
  * @param onBack Returns to the previous screen.
  * @param onLoggedOut Opens Profile after logout.
+ * @param onOpenFollowRequests Opens incoming follow requests.
  */
-fun NavGraphBuilder.addSettingsScreen(onBack: () -> Unit, onLoggedOut: () -> Unit) {
+fun NavGraphBuilder.addSettingsScreen(
+    onBack: () -> Unit,
+    onLoggedOut: () -> Unit,
+    onOpenFollowRequests: () -> Unit
+) {
     opaqueComposable<SettingsRoute> {
         SettingsScreen(
             onBack = onBack,
-            onLoggedOut = onLoggedOut
+            onLoggedOut = onLoggedOut,
+            onOpenFollowRequests = onOpenFollowRequests
         )
     }
 }

@@ -38,11 +38,13 @@ import edu.csuci.tweeter.ui.theme.WHITE
  * @param modifier Applied to the whole screen.
  * @param settingsViewModel Supplies account actions, appearance preferences and their status.
  * @param privacyViewModel Supplies account privacy and follow requests.
+ * @param onOpenFollowRequests Opens the incoming follow requests page.
  */
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     onLoggedOut: () -> Unit,
+    onOpenFollowRequests: () -> Unit,
     modifier: Modifier = Modifier,
     settingsViewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModel.factory
@@ -79,11 +81,10 @@ fun SettingsScreen(
         ) {
             PrivacySettingsContent(
                 state = privacy,
-                enabled = status == SettingsStatus.READY || status == SettingsStatus.FAILED,
+                enabled = status.canChangeSettings,
                 onPrivateChange = privacyViewModel::setPrivate,
                 onRetry = privacyViewModel::retry,
-                onAccept = privacyViewModel::accept,
-                onDecline = privacyViewModel::decline
+                onOpenFollowRequests = onOpenFollowRequests
             )
 
             Text(
@@ -127,8 +128,7 @@ fun SettingsScreen(
             ) {
                 TextButton(
                     onClick = settingsViewModel::logOut,
-                    enabled = !privacy.isChanging &&
-                        (status == SettingsStatus.READY || status == SettingsStatus.FAILED),
+                    enabled = !privacy.isChanging && status.canChangeSettings,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp, vertical = 4.dp)
