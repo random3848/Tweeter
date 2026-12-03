@@ -42,7 +42,6 @@ fun NavGraphBuilder.addFollowRequestsScreen(
             onBack = onBack,
             privacyViewModel = privacyViewModel,
             enabled = status.canChangeSettings
-
         )
     }
 }

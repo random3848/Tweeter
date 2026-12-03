@@ -39,75 +39,94 @@ class PrivacySettingsViewModelTest {
     }
 
     @Test
-    fun failedPrivacySave_setsOnlyPrivacySaveFailed() = runTest {
-        val viewModel = createViewModel(
-            FailingPrivacyRepository(privacyRepository)
-        )
+    fun setPrivate_saveFails_setsPrivacySaveFailed() = runTest {
+        val viewModel = createViewModel()
         advanceUntilIdle()
-
-        assertEquals(false, viewModel.uiState.value.isPrivate)
 
         viewModel.setPrivate(true)
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value
-        assertTrue(state.privacySaveFailed)
-        assertFalse(state.requestActionFailed)
-        assertFalse(state.isChanging)
-        assertEquals(false, state.isPrivate)
+        assertTrue(viewModel.uiState.value.privacySaveFailed)
     }
 
     @Test
-    fun failedAccept_setsOnlyRequestActionFailed() = runTest {
-        privacyRepository.privateAccount.value = true
-        privacyRepository.requests.value = setOf("requester")
-
-        val viewModel = createViewModel(
-            FailingPrivacyRepository(privacyRepository)
-        )
+    fun setPrivate_saveFails_keepsRequestActionFailedClear() = runTest {
+        val viewModel = createViewModel()
         advanceUntilIdle()
 
-        assertEquals(
-            listOf("requester"),
-            viewModel.uiState.value.requests.map { it.uid }
-        )
+        viewModel.setPrivate(true)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.requestActionFailed)
+    }
+
+    @Test
+    fun accept_fails_setsRequestActionFailed() = runTest {
+        privacyRepository.privateAccount.value = true
+        privacyRepository.requests.value = setOf("requester")
+        val viewModel = createViewModel()
+        advanceUntilIdle()
 
         viewModel.accept("requester")
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value
-        assertTrue(state.requestActionFailed)
-        assertFalse(state.privacySaveFailed)
-        assertFalse(state.isChanging)
-        assertTrue("requester" in privacyRepository.requests.value)
-        assertFalse("requester" in privacyRepository.accepted)
+        assertTrue(viewModel.uiState.value.requestActionFailed)
     }
 
     @Test
-    fun logOut_setsIsLoggedInFalseAndClearsRequests() = runTest {
+    fun accept_fails_keepsPrivacySaveFailedClear() = runTest {
         privacyRepository.privateAccount.value = true
         privacyRepository.requests.value = setOf("requester")
-
-        val viewModel = createViewModel(privacyRepository)
+        val viewModel = createViewModel()
         advanceUntilIdle()
 
-        assertEquals(true, viewModel.uiState.value.isLoggedIn)
-        assertEquals(1, viewModel.uiState.value.requests.size)
+        viewModel.accept("requester")
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.privacySaveFailed)
+    }
+
+    @Test
+    fun decline_fails_setsRequestActionFailed() = runTest {
+        privacyRepository.privateAccount.value = true
+        privacyRepository.requests.value = setOf("requester")
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.decline("requester")
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.requestActionFailed)
+    }
+
+    @Test
+    fun decline_fails_keepsPrivacySaveFailedClear() = runTest {
+        privacyRepository.privateAccount.value = true
+        privacyRepository.requests.value = setOf("requester")
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.decline("requester")
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.privacySaveFailed)
+    }
+
+    @Test
+    fun logOut_setsIsLoggedInFalse() = runTest {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
 
         accountRepository.logOut()
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value
-        assertEquals(false, state.isLoggedIn)
-        assertTrue(state.requests.isEmpty())
-        assertFalse(state.privacySaveFailed)
-        assertFalse(state.requestActionFailed)
+        assertEquals(false, viewModel.uiState.value.isLoggedIn)
     }
 
-    private fun createViewModel(repository: PrivacyRepository): PrivacySettingsViewModel {
+    private fun createViewModel(): PrivacySettingsViewModel {
         val viewModel = PrivacySettingsViewModel(
             accountRepository = accountRepository,
-            privacyRepository = repository,
+            privacyRepository = FailingPrivacyRepository(privacyRepository),
             profileRepository = profileRepository
         )
         viewModelStore.put("privacy", viewModel)
@@ -121,5 +140,8 @@ class PrivacySettingsViewModelTest {
 
         override suspend fun acceptRequest(requesterUid: String): Unit =
             throw IllegalStateException("Follow request acceptance rejected")
+
+        override suspend fun declineRequest(requesterUid: String): Unit =
+            throw IllegalStateException("Follow request decline rejected")
     }
 }

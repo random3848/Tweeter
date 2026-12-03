@@ -128,8 +128,7 @@ fun SettingsScreen(
             ) {
                 TextButton(
                     onClick = settingsViewModel::logOut,
-                    enabled = !privacy.isChanging &&
-                        (status == SettingsStatus.READY || status == SettingsStatus.FAILED),
+                    enabled = !privacy.isChanging && status.canChangeSettings,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp, vertical = 4.dp)

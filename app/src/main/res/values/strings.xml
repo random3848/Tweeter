@@ -286,11 +286,11 @@
     <string name="settings_requests_failed">Could not load follow requests.</string>
     <string name="settings_accept">Accept</string>
     <string name="settings_decline">Decline</string>
+    <string name="settings_request_action_failed">Could not update the follow request. Please try again.</string>
 
     <string name="profile_requested">Requested</string>
     <string name="profile_request_follow">Request to follow</string>
     <string name="profile_request_pending">Your request is awaiting approval. Tap Requested to cancel.</string>
-    <string name="settings_request_action_failed">Could not update the follow request. Please try again.</string>
 
     <string name="profile_private_title">This account is private</string>
     <string name="profile_private_message">Only approved followers can see their posts.</string>
