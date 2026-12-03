@@ -15,6 +15,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.google.firebase.FirebaseException
 import edu.csuci.tweeter.TweeterApplication
 import edu.csuci.tweeter.data.AccountRepository
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.data.CameraFile
 import edu.csuci.tweeter.data.CameraFileStore
 import edu.csuci.tweeter.data.PhotoRepository
@@ -304,12 +305,7 @@ class PostViewModel(
      * while one runs, while [photoUri] is null, or until the location is known. Fails if nobody
      * is logged in.
      */
-    fun uploadPhoto(
-        caption: String,
-        animalType: String,
-        confidence: Int?,
-        iconicTaxonName: String
-    ) {
+    fun uploadPhoto(caption: String, animal: AnimalSuggestion?, confidence: Int?) {
         val uri = photo.uri
         val point = (locationStatus as? LocationStatus.Located)?.fix?.point
         if (isUploading || uri == null || point == null) {
@@ -333,9 +329,8 @@ class PostViewModel(
                                 point,
                                 author,
                                 caption,
-                                animalType,
-                                confidence,
-                                iconicTaxonName
+                                animal,
+                                confidence
                             )
                         )
                     }
@@ -377,9 +372,8 @@ class PostViewModel(
         point: GeoPoint,
         author: UserProfile,
         caption: String,
-        animalType: String,
-        confidence: Int?,
-        iconicTaxonName: String
+        animal: AnimalSuggestion?,
+        confidence: Int?
     ): Post = Post(
         id = UUID.randomUUID().toString(),
         authorUid = author.uid,
@@ -396,9 +390,9 @@ class PostViewModel(
         isBookmarked = false,
         // Firestore replaces this with the time it receives the post.
         timestamp = Instant.now(),
-        animalType = animalType,
+        animalType = animal?.name.orEmpty(),
         confidence = confidence,
-        iconicTaxonName = iconicTaxonName
+        iconicTaxonName = animal?.iconicTaxonName.orEmpty()
     )
 
     /** Creates ViewModels using the app's shared repositories. */

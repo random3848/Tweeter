@@ -116,14 +116,17 @@ class PostDocumentTest {
 
     @Test
     fun fieldsOf_postWithGroup_storesIconicTaxonName() {
-        val fields = PostDocument.fieldsOf(post.copy(iconicTaxonName = "Aves"))
-        assertEquals("Aves", fields["iconicTaxonName"])
+        val fields = PostDocument.fieldsOf(post.copy(iconicTaxonName = AVES))
+
+        assertEquals(AVES, fields["iconicTaxonName"])
     }
 
     @Test
     fun toPost_missingIconicTaxonName_readsEmpty() {
-        val fields = storedFieldsOf(post.copy(iconicTaxonName = "Aves")) - "iconicTaxonName"
+        val fields = storedFieldsOf(post.copy(iconicTaxonName = AVES)) - "iconicTaxonName"
+
         val result = PostDocument.toPost(post.id, Field.entries.readFrom(fields))
+
         assertEquals("", result?.iconicTaxonName)
     }
 
@@ -186,22 +189,36 @@ class PostDocumentTest {
 
     @Test
     fun reclassifiedFields_namesAnimalAndClearsVotes() {
-        val fields = PostDocument.reclassifiedFields(POSSUM)
+        val fields = PostDocument.reclassifiedFields(possum)
 
         assertEquals(POSSUM, fields["animalType"])
         assertEquals(emptyMap<String, Int>(), fields["voteCounts"])
     }
 
     @Test
+    fun reclassifiedFields_animalWithGroup_setsIconicTaxonName() {
+        val fields = PostDocument.reclassifiedFields(possum)
+
+        assertEquals(MAMMALIA, fields["iconicTaxonName"])
+    }
+
+    @Test
+    fun reclassifiedFields_animalWithoutGroup_removesIconicTaxonName() {
+        val fields = PostDocument.reclassifiedFields(AnimalSuggestion(POSSUM, ""))
+
+        assertEquals(FieldValue.delete(), fields["iconicTaxonName"])
+    }
+
+    @Test
     fun reclassifiedFields_removesConfidence() {
-        val fields = PostDocument.reclassifiedFields(POSSUM)
+        val fields = PostDocument.reclassifiedFields(possum)
 
         assertEquals(FieldValue.delete(), fields["confidence"])
     }
 
     @Test
     fun reclassifiedFields_leavesNextRoundForFirestore() {
-        val fields = PostDocument.reclassifiedFields(POSSUM)
+        val fields = PostDocument.reclassifiedFields(possum)
 
         // Firestore adds one to the round it holds; FieldValue can't tell which change it makes.
         assertTrue(fields["voteRound"] is FieldValue)
@@ -211,11 +228,15 @@ class PostDocumentTest {
     private fun storedFieldsOf(post: Post): Map<String, Any> =
         PostDocument.fieldsOf(post) + ("timestamp" to Timestamp(post.timestamp))
 
+    private val possum = AnimalSuggestion(POSSUM, MAMMALIA)
+
     private companion object {
         const val OUT_OF_RANGE_CONFIDENCE = 6L
         const val VOTE_ROUND = 3
         const val RACCOON = "Raccoon"
         const val POSSUM = "Possum"
         const val COYOTE = "Coyote"
+        const val AVES = "Aves"
+        const val MAMMALIA = "Mammalia"
     }
 }

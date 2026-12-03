@@ -314,13 +314,19 @@ service cloud.firestore {
                          .hasOnly(['voteCounts'])
                     && isTallyingVote(postId);
 
-      // Reclassifying: the author names another animal, which starts the next voting round with
-      // no votes and no confidence, both of which were about the animal it named before.
+      // Reclassifying: the author names another animal, setting the group of the new animal and
+      // starting the next voting round with no votes and no confidence, both of which were about
+      // the animal it named before.
       allow update: if isLoggedIn()
                     && resource.data.get('authorUid', '') == request.auth.uid
                     && request.resource.data.diff(resource.data).affectedKeys()
-                         .hasOnly(['animalType', 'confidence', 'voteCounts', 'voteRound'])
+                         .hasOnly([
+                           'animalType', 'confidence', 'voteCounts', 'voteRound',
+                           'iconicTaxonName'
+                         ])
                     && isAnimalName(request.resource.data.animalType)
+                    && request.resource.data.get('iconicTaxonName', '') is string
+                    && request.resource.data.get('iconicTaxonName', '').size() <= 32
                     && request.resource.data.animalType != resource.data.get('animalType', '')
                     && request.resource.data.voteCounts == {}
                     && request.resource.data.voteRound == resource.data.get('voteRound', 0) + 1

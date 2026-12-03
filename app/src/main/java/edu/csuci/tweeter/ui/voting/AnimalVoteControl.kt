@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import edu.csuci.tweeter.R
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.data.FULL_AGREEMENT
 import edu.csuci.tweeter.data.PostBallot
 import edu.csuci.tweeter.ui.theme.LocalVoteColors
@@ -164,8 +165,9 @@ private fun UserVoteArrows(
     if (isPickingAnimal) {
         AnimalVoteDialog(
             isOwnPost = false,
-            onPick = { animal ->
+            onPick = { suggestion ->
                 isPickingAnimal = false
+                val animal = suggestion.name
                 // Picking the animal the user already voted for keeps the vote.
                 if (animal != userVote) {
                     onToggleVote(ballot, animal)
@@ -181,7 +183,7 @@ private fun UserVoteArrows(
 private fun ReclassifyArrow(
     postId: String,
     posterAnimal: String,
-    onReclassify: (postId: String, animal: String) -> Unit
+    onReclassify: (postId: String, animal: AnimalSuggestion) -> Unit
 ) {
     var isPickingAnimal by rememberSaveable(postId) { mutableStateOf(false) }
     VoteArrow(
@@ -193,11 +195,11 @@ private fun ReclassifyArrow(
     if (isPickingAnimal) {
         AnimalVoteDialog(
             isOwnPost = true,
-            onPick = { animal ->
+            onPick = { suggestion ->
                 isPickingAnimal = false
                 // Picking the animal the post already names changes nothing.
-                if (animal != posterAnimal) {
-                    onReclassify(postId, animal)
+                if (suggestion.name != posterAnimal) {
+                    onReclassify(postId, suggestion)
                 }
             },
             onDismiss = { isPickingAnimal = false }

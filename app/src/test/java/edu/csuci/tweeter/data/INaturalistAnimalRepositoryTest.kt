@@ -345,6 +345,26 @@ class INaturalistAnimalRepositoryTest {
         }
     }
 
+    @Test
+    fun searchAnimals_taxonWithIconicTaxonName_returnsItWithTheName() = runBlocking {
+        server.enqueue(
+            jsonResponse(autocompleteOf(taxon(1, "Anas platyrhynchos", "Mallard", "Aves")))
+        )
+
+        val animals = repository.searchAnimals("Mallard")
+
+        assertEquals(listOf(AnimalSuggestion("Mallard", "Aves")), animals)
+    }
+
+    @Test
+    fun searchAnimals_taxonWithoutIconicTaxonName_returnsEmptyGroup() = runBlocking {
+        server.enqueue(jsonResponse(autocompleteOf(taxon(2, "Urocyon littoralis", "Gray Fox"))))
+
+        val animals = repository.searchAnimals("Gray Fox")
+
+        assertEquals(listOf(AnimalSuggestion("Gray Fox", "")), animals)
+    }
+
     private fun enqueueIslandFox() {
         server.enqueue(jsonResponse(fixture("autocomplete_all_ranks_island_fox.json")))
         server.enqueue(jsonResponse(fixture("taxon_island_fox.json")))
@@ -362,9 +382,15 @@ class INaturalistAnimalRepositoryTest {
     private fun autocompleteOf(vararg taxa: String): String =
         """{"total_results": ${taxa.size}, "results": [${taxa.joinToString()}]}"""
 
-    private fun taxon(id: Int, scientificName: String, commonName: String? = null): String {
+    private fun taxon(
+        id: Int,
+        scientificName: String,
+        commonName: String? = null,
+        iconicTaxonName: String? = null
+    ): String {
         val commonNameField = commonName?.let { ""","preferred_common_name": "$it"""" }.orEmpty()
-        return """{"id": $id, "name": "$scientificName"$commonNameField}"""
+        val groupField = iconicTaxonName?.let { ""","iconic_taxon_name": "$it"""" }.orEmpty()
+        return """{"id": $id, "name": "$scientificName"$commonNameField$groupField}"""
     }
 
     private fun taxonPage(id: Int) = "https://www.inaturalist.org/taxa/$id"

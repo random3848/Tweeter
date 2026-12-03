@@ -167,12 +167,15 @@ object PostDocument {
     )
 
     /**
-     * Returns the changes to a post's fields that reclassify it as [animal]: the animal it names,
-     * then no votes and no confidence, which were about the animal it named before, and the next
+     * Returns the changes to a post's fields that reclassify it as [animal]:
+     * the animal it names and its iNaturalist group, which is removed when [animal]
+     * has none so that the old animal's group doesn't stay, then no votes and
+     * no confidence, which were about the animal it named before, and the next
      * voting round, which Firestore counts up from the one it holds.
      */
-    fun reclassifiedFields(animal: String): Map<String, Any> = mapOf(
-        Field.ANIMAL_TYPE.key to animal,
+    fun reclassifiedFields(animal: AnimalSuggestion): Map<String, Any> = mapOf(
+        Field.ANIMAL_TYPE.key to animal.name,
+        Field.ICONIC_TAXON_NAME.key to animal.iconicTaxonName.ifEmpty { FieldValue.delete() },
         Field.VOTE_COUNTS.key to emptyMap<String, Int>(),
         Field.VOTE_ROUND.key to FieldValue.increment(1),
         Field.CONFIDENCE.key to FieldValue.delete()

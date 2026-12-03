@@ -106,7 +106,6 @@
     <string name="filter_clear_all">Clear all</string>
     <string name="filter_apply">Apply</string>
     <string name="feed_filtered_empty_message">No posts match the selected filters.</string>
-    <string name="feed_filtered_empty_no_location">No posts match. Distance filtering needs location turned on.</string>
     <string name="feed_clear_filters">Clear filters</string>
     <string name="feed_following_empty">No posts from people you follow yet.</string>
     <string name="feed_following_unknown">Could not load who you follow.</string>

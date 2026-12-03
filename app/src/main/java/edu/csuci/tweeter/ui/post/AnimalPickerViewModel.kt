@@ -46,10 +46,6 @@ class AnimalPickerViewModel(private val animalRepository: AnimalRepository) : Vi
     var chosenAnimal by mutableStateOf<AnimalSuggestion?>(null)
         private set
 
-    /** The iNaturalist group of the chosen animal, or empty. */
-    var iconicTaxonName by mutableStateOf("")
-        private set
-
     /** Animals matching [query], best first; empty once one is chosen or the field is blank. */
     var suggestions by mutableStateOf<List<AnimalSuggestion>>(emptyList())
         private set
@@ -69,7 +65,6 @@ class AnimalPickerViewModel(private val animalRepository: AnimalRepository) : Vi
     fun updateQuery(text: String) {
         query = text
         chosenAnimal = null
-        iconicTaxonName = ""
         searchFailed = false
         // Cancelling the previous search keeps its late results from replacing these.
         searchJob?.cancel()
@@ -98,7 +93,6 @@ class AnimalPickerViewModel(private val animalRepository: AnimalRepository) : Vi
         searchJob?.cancel()
         query = suggestion.name
         chosenAnimal = suggestion
-        iconicTaxonName = suggestion.iconicTaxonName
         suggestions = emptyList()
     }
 
@@ -107,7 +101,6 @@ class AnimalPickerViewModel(private val animalRepository: AnimalRepository) : Vi
         searchJob?.cancel()
         query = ""
         chosenAnimal = null
-        iconicTaxonName = ""
         suggestions = emptyList()
         searchFailed = false
     }

@@ -44,8 +44,10 @@ import edu.csuci.tweeter.data.ThemeRepository
 import edu.csuci.tweeter.data.VoteRepository
 import edu.csuci.tweeter.data.keepCollectedFor
 import edu.csuci.tweeter.location.DeviceLocationProvider
+import edu.csuci.tweeter.location.DeviceRoughLocationSource
 import edu.csuci.tweeter.location.LastLocationStore
 import edu.csuci.tweeter.location.LocationTagRemover
+import edu.csuci.tweeter.location.RoughLocationSource
 import edu.csuci.tweeter.notification.LastCheckStore
 import edu.csuci.tweeter.notification.NearbyRareAnimalSelector
 import edu.csuci.tweeter.notification.NotificationPermissionRecord
@@ -307,11 +309,16 @@ class AppContainer(private val context: Context) {
     }
 
     // Where the device last was, which notifications of posts near the user measure from.
-    internal val lastLocationStore: LastLocationStore by lazy { LastLocationStore(savedNumbers) }
+    private val lastLocationStore: LastLocationStore by lazy { LastLocationStore(savedNumbers) }
 
     /** Location fixes, each saved as where the device last was. */
     val deviceLocationProvider: DeviceLocationProvider by lazy {
         DeviceLocationProvider(context, lastLocationStore)
+    }
+
+    /** Where Feed gets the user's rough location from, for its distance filter. */
+    val roughLocationSource: RoughLocationSource by lazy {
+        DeviceRoughLocationSource(lastLocationStore, deviceLocationProvider)
     }
 
     // Shows notifications about posts in the system's notification shade, and creates their

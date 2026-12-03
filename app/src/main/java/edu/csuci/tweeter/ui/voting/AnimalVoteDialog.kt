@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import edu.csuci.tweeter.R
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.ui.post.AnimalPickerViewModel
 
 // The key of the dialog's picker among the screen's ViewModels. A screen opens one dialog at a
@@ -32,14 +33,16 @@ private const val PICKER_KEY = "animalVoteDialog"
  *
  * @param isOwnPost Whether the post is the user's own, which picking an animal reclassifies, as a
  *     note in the dialog warns.
- * @param onPick Called with the animal the user picked; the dialog is then closed by the caller.
+ * @param onPick Called with the suggestion the user picked, so the caller can use its name for a vote
+ *     or the whole suggestion, with its group, to reclassify; the dialog is then closed by the
+ *     caller.
  * @param onDismiss Closes the dialog without picking an animal.
  * @param picker Searches the animals as the user types.
  */
 @Composable
 internal fun AnimalVoteDialog(
     isOwnPost: Boolean,
-    onPick: (String) -> Unit,
+    onPick: (AnimalSuggestion) -> Unit,
     onDismiss: () -> Unit,
     picker: AnimalPickerViewModel = viewModel(
         key = PICKER_KEY,
@@ -62,9 +65,9 @@ internal fun AnimalVoteDialog(
             AnimalSearch(
                 isOwnPost = isOwnPost,
                 picker = picker,
-                onPick = { animal ->
+                onPick = { suggestion ->
                     picker.clear()
-                    onPick(animal)
+                    onPick(suggestion)
                 }
             )
         }
@@ -77,7 +80,7 @@ internal fun AnimalVoteDialog(
 private fun AnimalSearch(
     isOwnPost: Boolean,
     picker: AnimalPickerViewModel,
-    onPick: (String) -> Unit
+    onPick: (AnimalSuggestion) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (isOwnPost) {
@@ -113,7 +116,7 @@ private fun AnimalSearch(
                             role = Role.Button,
                             onClick = {
                                 picker.chooseAnimal(suggestion)
-                                onPick(suggestion.name)
+                                onPick(suggestion)
                             }
                         )
                         .padding(vertical = 12.dp)

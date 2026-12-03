@@ -22,10 +22,10 @@ class FakeVoteRepository(
 ) : VoteRepository {
     private val votes = MutableStateFlow(initialVotes)
     private val tallies = MutableStateFlow(initialTallies)
-    private val _reclassifiedAnimals = MutableStateFlow(emptyMap<String, String>())
+    private val _reclassifiedAnimals = MutableStateFlow(emptyMap<String, AnimalSuggestion>())
 
     /** The animal each reclassified post now names, by the post's ID. */
-    val reclassifiedAnimals: StateFlow<Map<String, String>> = _reclassifiedAnimals.asStateFlow()
+    val reclassifiedAnimals: StateFlow<Map<String, AnimalSuggestion>> = _reclassifiedAnimals.asStateFlow()
 
     override fun getVotes(): Flow<Map<String, AnimalVote>> = votes
 
@@ -43,10 +43,10 @@ class FakeVoteRepository(
         }
     }
 
-    override suspend fun reclassify(postId: String, animal: String) {
+    override suspend fun reclassify(postId: String, animal: AnimalSuggestion) {
         _reclassifiedAnimals.update { it + (postId to animal) }
         val tally = tallies.value[postId] ?: return
-        val reclassified = VoteTally(animal, tally.round + 1, voteCounts = emptyMap())
+        val reclassified = VoteTally(animal.name, tally.round + 1, voteCounts = emptyMap())
         tallies.update { it + (postId to reclassified) }
     }
 

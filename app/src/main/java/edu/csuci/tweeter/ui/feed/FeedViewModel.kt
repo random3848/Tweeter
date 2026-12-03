@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import edu.csuci.tweeter.TweeterApplication
 import edu.csuci.tweeter.data.AccountRepository
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.data.AnimalVote
 import edu.csuci.tweeter.data.FollowRepository
 import edu.csuci.tweeter.data.PostBallot
@@ -20,7 +21,6 @@ import edu.csuci.tweeter.data.PostRows
 import edu.csuci.tweeter.data.PostTable
 import edu.csuci.tweeter.data.ProfileRepository
 import edu.csuci.tweeter.data.UserProfile
-import edu.csuci.tweeter.location.DeviceRoughLocationSource
 import edu.csuci.tweeter.location.GeoPoint
 import edu.csuci.tweeter.location.RoughLocationSource
 import edu.csuci.tweeter.ui.ChoicePerUser
@@ -183,20 +183,22 @@ class FeedViewModel(
         refreshLocation()
     }
 
-    // What the feed shows: the choice in effect, and the authors whose posts it shows.
+    // What the user or guest chose and whose posts it shows, reading who the user follows
+    // for Following. Collected once, in [uiState], so they are read once.
     @OptIn(ExperimentalCoroutinesApi::class)
     private val shown: Flow<ShownChoice> = choice.currentChoice().flatMapLatest { chosen ->
         val shownChoice = shownChoiceOf(chosen)
         authorsFor(chosen.uid, shownChoice).map { authors -> ShownChoice(shownChoice, authors) }
     }
 
-    // The order posts are ranked in, as choice decides.
+    // The order alone, which doesn't depend on who the user follows, so it's found without
+    // reading them.
     private val order: Flow<FeedOrder> = choice.currentChoice()
         .map { chosen -> shownChoiceOf(chosen).order }
         .distinctUntilChanged()
 
-    // Every post, ranked in order, updating only when posts or order change, so posts don't move
-    // as their likes change.
+    // Ranked when the user picks an order, and kept for every new table until they pick another,
+    // updating only when posts or order change, so posts don't move as their likes change.
     private val rankedPosts: Flow<RankedPosts> =
         combine(postRepository.getPostTable(), order, ::Pair)
             .runningFold(null as RankedPosts?) { previous, (posts, order) ->
@@ -311,7 +313,8 @@ class FeedViewModel(
         followedUsersReader.retry()
     }
 
-    // The choice to use, falling back to Best for guests on Following.
+    // What the feed shows for [chosen]: the choice itself, except Best for a guest on
+    // Following, since guests follow nobody.
     private fun shownChoiceOf(chosen: UserChoice<FeedChoice>): FeedChoice {
         val isGuestOnFollowing = chosen.uid == null && chosen.value.showsOnlyFollowed
         return if (isGuestOnFollowing) FeedChoice.BEST else chosen.value
@@ -330,8 +333,10 @@ class FeedViewModel(
         FollowedUsers.Unknown -> FeedAuthors.UnknownFollowed
     }
 
-    // Shows the post asked for if it isn't listed, clearing filters or switching to Everyone if
-    // they hide it.
+    // Shows the post asked for when the feed doesn't list it: among everyone's posts if the
+    // choice leaves its author out, with the filters cleared if they hide it, or not at all if
+    // it was deleted, withdrawing the request, so that it can't scroll the feed later, when the
+    // user picks another choice.
     private suspend fun showUnlistedPost(feed: ListedFeed) {
         val postId = feed.unlistedPostToShow ?: return
         val table = feed.listedPosts.table
@@ -345,7 +350,10 @@ class FeedViewModel(
         }
     }
 
-    // Withdraws the request to show a post if it has been deleted.
+    // Withdraws the request for the post with [postId], which the feed's table doesn't hold, if
+    // the server doesn't hold it either: it was deleted. The table may come from Firestore's cache,
+    // from before the post was shared, so only the server can tell. While the server can't be
+    // reached, the request waits for the post.
     private suspend fun withdrawIfDeleted(postId: String) {
         val isKnownDeleted = try {
             !postLookup.holdsPost(postId)
@@ -382,10 +390,10 @@ class FeedViewModel(
     }
 
     /**
-     * Has the user's post with [postId] name [animal] instead, which clears its votes, unless a
-     * change to its votes is still being saved.
+     * Has the user's post with [postId] name [animal] instead, with its group, which clears its votes,
+     * unless a change to its votes is still being saved.
      */
-    fun reclassify(postId: String, animal: String) {
+    fun reclassify(postId: String, animal: AnimalSuggestion) {
         viewModelScope.launch { postVoter.reclassify(postId, animal) }
     }
 
@@ -432,10 +440,7 @@ class FeedViewModel(
                     showInFeedRequest = application.container.showInFeedRequest,
                     postLookup = application.container.postLookup,
                     showOnMapRequest = application.container.showOnMapRequest,
-                    roughLocationSource = DeviceRoughLocationSource(
-                        application.container.lastLocationStore,
-                        application.container.deviceLocationProvider
-                    ),
+                    roughLocationSource = application.container.roughLocationSource,
                     postsDispatcher = Dispatchers.Default,
                     clock = Clock.systemUTC(),
                     sharing = application.container.whileScreenCollects

@@ -21,12 +21,14 @@ import kotlinx.coroutines.tasks.await
 /**
  * A [VoteRepository] that stores votes in Cloud Firestore, as the documents
  * `users/{uid}/votes/{postId}` that [VoteDocument] describes. A vote and the post's
- * [Post.voteCounts] change together, in one transaction that first reads the post and the saved
- * vote ([VoteRequest.changeFrom], [voteCountsAfter]), so that the vote replaced is the saved one
- * and an animal whose last vote goes is taken out of the counts. The Firestore rules refuse counts
- * that change otherwise than by the user's vote, so the two always agree. Reclassifying a post
- * clears its counts and starts its next [Post.voteRound], which leaves the votes of earlier rounds
- * uncounted where they are, since only their voters may delete them.
+ * [Post.voteCounts] change together, in one transaction that first reads the post
+ * and the saved vote ([VoteRequest.changeFrom], [voteCountsAfter]), so that the
+ * vote replaced is the saved one and an animal whose last vote goes is taken
+ * out of the counts. The Firestore rules refuse counts that change otherwise
+ * than by the user's vote, so the two always agree. Reclassifying a post
+ * clears its counts, sets its group and starts its next [Post.voteRound],
+ * which leaves the votes of earlier rounds uncounted where they are, since
+ * only their voters may delete them.
  *
  * The user's votes come from one listener on their votes, set up again whenever someone else logs
  * in, and again with [retryWithBackoff] when it fails, as for [FirestoreLikeRepository]'s likes.
@@ -66,7 +68,7 @@ class FirestoreVoteRepository(
         commitTransaction { writeVote(vote, post, request) }
     }
 
-    override suspend fun reclassify(postId: String, animal: String) {
+    override suspend fun reclassify(postId: String, animal: AnimalSuggestion) {
         try {
             posts.document(postId).update(PostDocument.reclassifiedFields(animal)).await()
         } catch (error: FirebaseException) {

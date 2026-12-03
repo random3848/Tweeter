@@ -24,7 +24,7 @@ class SlowVoteRepository : VoteRepository {
         saved.vote(request)
     }
 
-    override suspend fun reclassify(postId: String, animal: String) {
+    override suspend fun reclassify(postId: String, animal: AnimalSuggestion) {
         awaitNetwork()
         saved.reclassify(postId, animal)
     }

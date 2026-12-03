@@ -3,6 +3,7 @@
 package edu.csuci.tweeter.ui.feed
 
 import edu.csuci.tweeter.data.AccountRepository
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.data.AnimalVote
 import edu.csuci.tweeter.data.BookmarkRepository
 import edu.csuci.tweeter.data.FakeAccountRepository
@@ -81,6 +82,7 @@ private const val FOLLOWER_POST_ID = "follower"
 private const val DELETED_POST_ID = "deleted"
 private const val PHOTO_URL = "https://example.com/jordan.jpg"
 private const val POSSUM = "Possum"
+private const val MAMMALIA = "Mammalia"
 private const val VOTE_ROUND = 0
 
 class FeedViewModelTest {
@@ -89,6 +91,19 @@ class FeedViewModelTest {
     private val likedPostId = SAMPLE_POSTS[0].id
     private val unlikedPostId = SAMPLE_POSTS[1].id
     private val clock = Clock.fixed(Instant.now(), ZoneOffset.UTC)
+    private val possum = AnimalSuggestion(POSSUM, MAMMALIA)
+    private val campus = GeoPoint(34.1626, -119.0434)
+    private val laCityHall = GeoPoint(34.0537, -118.2428)
+    private val nearPost = SAMPLE_POSTS[0].copy(
+        id = "near",
+        latitude = campus.latitude,
+        longitude = campus.longitude
+    )
+    private val farPost = SAMPLE_POSTS[1].copy(
+        id = "far",
+        latitude = laCityHall.latitude,
+        longitude = laCityHall.longitude
+    )
 
     // Newest first, as the repository gives them: each order puts them differently.
     private val rankedPosts = listOf(
@@ -189,18 +204,6 @@ class FeedViewModelTest {
 
     @Test
     fun distanceFilter_withoutLocation_keepsAllPosts() = runTest {
-        val campus = GeoPoint(34.1626, -119.0434)
-        val laCityHall = GeoPoint(34.0537, -118.2428)
-        val nearPost = SAMPLE_POSTS[0].copy(
-            id = "near",
-            latitude = campus.latitude,
-            longitude = campus.longitude
-        )
-        val farPost = SAMPLE_POSTS[1].copy(
-            id = "far",
-            latitude = laCityHall.latitude,
-            longitude = laCityHall.longitude
-        )
         val repository = FakePostRepository(listOf(nearPost, farPost))
         val viewModel = collectedFeedViewModel(
             repository = repository,
@@ -210,6 +213,32 @@ class FeedViewModelTest {
         viewModel.applyFilters(emptySet(), DistanceFilter.FIVE_MILES)
 
         assertEquals(2, viewModel.uiState.value.listedPosts.rows.size)
+    }
+
+    @Test
+    fun distanceFilter_withLocation_keepsOnlyNearbyPosts() = runTest {
+        val viewModel = collectedFeedViewModel(
+            repository = FakePostRepository(listOf(nearPost, farPost)),
+            roughLocationSource = RoughLocationSource { campus }
+        )
+
+        viewModel.applyFilters(emptySet(), DistanceFilter.FIVE_MILES)
+
+        assertEquals(listOf(nearPost.id), viewModel.uiState.value.shownPostIds())
+    }
+
+    @Test
+    fun distanceFilter_locationArrivesAfterApply_keepsOnlyNearbyPosts() = runTest {
+        // The first location is read when the view model starts, the second after Apply.
+        val locations = ArrayDeque(listOf<GeoPoint?>(null, campus))
+        val viewModel = collectedFeedViewModel(
+            repository = FakePostRepository(listOf(nearPost, farPost)),
+            roughLocationSource = RoughLocationSource { locations.removeFirst() }
+        )
+
+        viewModel.applyFilters(emptySet(), DistanceFilter.FIVE_MILES)
+
+        assertEquals(listOf(nearPost.id), viewModel.uiState.value.shownPostIds())
     }
 
     @Test
@@ -765,9 +794,9 @@ class FeedViewModelTest {
         val votes = FakeVoteRepository()
         val viewModel = feedViewModelFollowingVotes(votes)
 
-        viewModel.reclassify(likedPostId, POSSUM)
+        viewModel.reclassify(likedPostId, possum)
 
-        assertEquals(mapOf(likedPostId to POSSUM), votes.reclassifiedAnimals.value)
+        assertEquals(mapOf(likedPostId to possum), votes.reclassifiedAnimals.value)
     }
 
     @Test
