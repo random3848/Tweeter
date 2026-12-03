@@ -11,7 +11,6 @@ import edu.csuci.tweeter.data.CameraFile
 import edu.csuci.tweeter.data.CameraFileStore
 import edu.csuci.tweeter.data.FakeAccountRepository
 import edu.csuci.tweeter.data.FakePostRepository
-import edu.csuci.tweeter.data.FakeProfileRepository
 import edu.csuci.tweeter.data.PhotoRepository
 import edu.csuci.tweeter.data.PhotoUploadException
 import edu.csuci.tweeter.location.GeoPoint
@@ -877,7 +876,6 @@ class PostViewModelTest {
         return PostViewModel(
             photoRepository = photoRepository,
             postRepository = postRepository,
-            profileRepository = FakeProfileRepository(),
             accountRepository = FakeAccountRepository(initialUid = loggedInUid),
             photoLocator = photoLocator,
             photo = photo,

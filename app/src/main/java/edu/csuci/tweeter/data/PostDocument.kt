@@ -22,12 +22,6 @@ object PostDocument {
         /** The poster's ID. */
         AUTHOR_UID("authorUid"),
 
-        /** The poster's name. */
-        USERNAME("username"),
-
-        /** The initials on the poster's avatar. */
-        AVATAR_INITIALS("avatarInitials"),
-
         /** The place the photo was taken. */
         LOCATION_NAME("locationName"),
 
@@ -70,8 +64,6 @@ object PostDocument {
      * [Field.AUTHOR_UID] left out when it is empty.
      */
     fun fieldsOf(post: Post): Map<String, Any> = buildMap {
-        put(Field.USERNAME.key, post.username)
-        put(Field.AVATAR_INITIALS.key, post.avatar.initials)
         put(Field.LOCATION_NAME.key, post.locationName)
         put(Field.LATITUDE.key, post.latitude)
         put(Field.LONGITUDE.key, post.longitude)
@@ -92,13 +84,12 @@ object PostDocument {
      * if a required field is missing or has the wrong type.
      *
      * The text fields that may be empty ([Field.AUTHOR_UID] among them) and the counts default
-     * when missing, so a post added by hand in the Firebase console only needs [Field.USERNAME],
-     * [Field.LATITUDE], [Field.LONGITUDE], [Field.IMAGE_URI] and [Field.TIMESTAMP]. A confidence
+     * when missing, so a post added by hand in the Firebase console only needs [Field.LATITUDE],
+     * [Field.LONGITUDE], [Field.IMAGE_URI] and [Field.TIMESTAMP]. A confidence
      * outside 1 to 5 is dropped, and so is one on a post that names no animal, since it's about
      * the animal named; vote counts that aren't positive whole numbers are dropped too.
      */
     fun toPost(id: String, fields: Array<Any?>): Post? {
-        val username = fields[Field.USERNAME.ordinal] as? String ?: return null
         // Firestore returns a whole number typed in the console as a Long.
         val latitude = (fields[Field.LATITUDE.ordinal] as? Number)?.toDouble() ?: return null
         val longitude = (fields[Field.LONGITUDE.ordinal] as? Number)?.toDouble() ?: return null
@@ -109,11 +100,6 @@ object PostDocument {
         return Post(
             id = id,
             authorUid = textIn(fields, Field.AUTHOR_UID),
-            username = username,
-            avatar = Avatar(
-                initials = fields[Field.AVATAR_INITIALS.ordinal] as? String ?:
-                    username.take(1).uppercase()
-            ),
             locationName = textIn(fields, Field.LOCATION_NAME),
             latitude = latitude,
             longitude = longitude,

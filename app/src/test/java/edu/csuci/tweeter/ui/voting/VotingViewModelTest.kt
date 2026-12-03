@@ -3,17 +3,21 @@
 package edu.csuci.tweeter.ui.voting
 
 import edu.csuci.tweeter.data.AnimalVote
-import edu.csuci.tweeter.data.Avatar
 import edu.csuci.tweeter.data.FakeAccountRepository
 import edu.csuci.tweeter.data.FakePostRepository
 import edu.csuci.tweeter.data.FakeVoteRepository
+import edu.csuci.tweeter.data.PostRepository
+import edu.csuci.tweeter.data.PostTable
 import edu.csuci.tweeter.data.SAMPLE_POSTS
+import edu.csuci.tweeter.data.UserProfile
 import edu.csuci.tweeter.data.VoteRepository
 import edu.csuci.tweeter.data.VoteTally
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -32,6 +36,7 @@ private const val POST_ID = "raccoon post"
 private const val UNKNOWN_POST_ID = "unknown animal post"
 private const val USER_UID = "maya"
 private const val AUTHOR_UID = "jordan"
+private const val AUTHOR_NAME = "Jordan Rivera"
 private const val AUTHOR_INITIALS = "JR"
 private const val PHOTO_URL = "https://example.com/raccoon.jpg"
 private const val RACCOON = "Raccoon"
@@ -41,12 +46,11 @@ private const val NO_ANIMAL = ""
 private const val ROUND = 2
 
 class VotingViewModelTest {
-    private val postRepository = FakePostRepository(
+    private val storedPosts = FakePostRepository(
         initialPosts = listOf(
             SAMPLE_POSTS[0].copy(
                 id = POST_ID,
                 authorUid = AUTHOR_UID,
-                avatar = Avatar(initials = AUTHOR_INITIALS),
                 imageUri = PHOTO_URL,
                 animalType = RACCOON,
                 voteRound = ROUND
@@ -54,6 +58,16 @@ class VotingViewModelTest {
             SAMPLE_POSTS[1].copy(id = UNKNOWN_POST_ID, animalType = NO_ANIMAL)
         ) + SAMPLE_POSTS
     )
+
+    private val authorProfile =
+        UserProfile.createDefault(AUTHOR_UID).copy(displayName = AUTHOR_NAME)
+
+    // The posts as the app shows them, with their author's name from the author's profile.
+    private val postRepository = object : PostRepository by storedPosts {
+        override fun getPostTable(): Flow<PostTable> = storedPosts.getPostTable().map { table ->
+            table.withAuthors(listOf(authorProfile))
+        }
+    }
 
     @Before
     fun useTestMainDispatcher() {

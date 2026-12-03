@@ -328,17 +328,17 @@ service cloud.firestore {
 
       allow create: if request.auth != null
                     && request.auth.token.firebase.sign_in_provider != 'anonymous'
+                    // The author's name and photo come from their profile, so a post keeps
+                    // no copy of them.
                     && request.resource.data.keys().hasOnly([
-                         'authorUid', 'username', 'avatarInitials', 'locationName', 'latitude',
-                         'longitude', 'imageUri', 'caption', 'likeCount', 'commentCount',
-                         'timestamp', 'animalType', 'confidence', 'voteCounts', 'voteRound'
+                         'authorUid', 'locationName', 'latitude', 'longitude', 'imageUri',
+                         'caption', 'likeCount', 'commentCount', 'timestamp', 'animalType',
+                         'confidence', 'voteCounts', 'voteRound'
                        ])
                     && request.resource.data.keys().hasAll([
-                         'authorUid', 'username', 'latitude', 'longitude', 'imageUri', 'timestamp'
+                         'authorUid', 'latitude', 'longitude', 'imageUri', 'timestamp'
                        ])
                     && request.resource.data.authorUid == request.auth.uid
-                    && request.resource.data.username is string
-                    && request.resource.data.username.size() > 0
                     && request.resource.data.latitude is number
                     && request.resource.data.latitude >= -90
                     && request.resource.data.latitude <= 90
@@ -365,14 +365,12 @@ service cloud.firestore {
                allow create: if isLoggedIn()
               && canReadPost(postId)
                       && request.resource.data.keys().hasOnly([
-                           'authorUid', 'username', 'text', 'timestamp'
+                           'authorUid', 'text', 'timestamp'
                          ])
                       && request.resource.data.keys().hasAll([
-                           'authorUid', 'username', 'text', 'timestamp'
+                           'authorUid', 'text', 'timestamp'
                          ])
                       && request.resource.data.authorUid == request.auth.uid
-                      && request.resource.data.username is string
-                      && request.resource.data.username.size() > 0
                       && request.resource.data.text is string
                       && request.resource.data.text.size() > 0
                       && request.resource.data.text.size() <= 500

@@ -15,7 +15,6 @@ import kotlinx.coroutines.tasks.await
 
 private const val COMMENTS = "comments"
 private const val AUTHOR_UID = "authorUid"
-private const val USERNAME = "username"
 private const val TEXT = "text"
 private const val TIMESTAMP = "timestamp"
 
@@ -45,13 +44,12 @@ class FirestoreCommentRepository(
         awaitClose { registration.remove() }
     }
 
-    override suspend fun addComment(postId: String, author: UserProfile, text: String) {
+    override suspend fun addComment(postId: String, authorUid: String, text: String) {
         val post = firestore.collection(PostDocument.COLLECTION).document(postId)
         val comment = commentsOf(postId).document()
 
         val fields = mapOf(
-            AUTHOR_UID to author.uid,
-            USERNAME to author.displayName,
+            AUTHOR_UID to authorUid,
             TEXT to text,
             TIMESTAMP to FieldValue.serverTimestamp()
         )
@@ -123,7 +121,6 @@ class FirestoreCommentRepository(
         return Comment(
             id = document.id,
             authorUid = document.getString(AUTHOR_UID) ?: "",
-            username = document.getString(USERNAME) ?: "",
             text = text,
             timestamp = timestamp.toInstant()
         )

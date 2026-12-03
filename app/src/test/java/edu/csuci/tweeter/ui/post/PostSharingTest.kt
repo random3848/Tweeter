@@ -2,7 +2,6 @@
 
 package edu.csuci.tweeter.ui.post
 
-import edu.csuci.tweeter.data.UserProfile
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -19,13 +18,13 @@ private const val SHORT_WAIT_MILLIS = 1_000L
 private const val LONG_WAIT_MILLIS = 2_000L
 
 class PostSharingTest {
-    private val author = UserProfile(uid = "ada", displayName = "Ada", bio = "", photoUrl = "")
+    private val authorUid = "ada"
 
     @Test
     fun sharePost_slowUpload_findsAuthorMeanwhile() = runTest {
         sharePost(
             photo = FakePostPhoto { uploadTaking(LONG_WAIT_MILLIS) },
-            findAuthor = { authorFoundAfter(SHORT_WAIT_MILLIS) },
+            findAuthorUid = { authorUidFoundAfter(SHORT_WAIT_MILLIS) },
             addPost = { _, _ -> }
         )
 
@@ -38,7 +37,7 @@ class PostSharingTest {
 
         sharePost(
             photo = FakePostPhoto { uploadTaking(SHORT_WAIT_MILLIS) },
-            findAuthor = { authorFoundAfter(LONG_WAIT_MILLIS) },
+            findAuthorUid = { authorUidFoundAfter(LONG_WAIT_MILLIS) },
             addPost = { _, _ -> postAddedAtMillis = testScheduler.currentTime }
         )
 
@@ -47,22 +46,22 @@ class PostSharingTest {
 
     @Test
     fun sharePost_addsPostWithUploadedPhotoAndAuthor() = runTest {
-        var addedPost: Pair<String, UserProfile>? = null
+        var addedPost: Pair<String, String>? = null
 
         sharePost(
             photo = FakePostPhoto { PHOTO_URL },
-            findAuthor = { author },
-            addPost = { photoUrl, postAuthor -> addedPost = photoUrl to postAuthor }
+            findAuthorUid = { authorUid },
+            addPost = { photoUrl, postAuthorUid -> addedPost = photoUrl to postAuthorUid }
         )
 
-        assertEquals(PHOTO_URL to author, addedPost)
+        assertEquals(PHOTO_URL to authorUid, addedPost)
     }
 
     @Test
     fun sharePost_returnsUploadedPhotoUrl() = runTest {
         val photoUrl = sharePost(
             photo = FakePostPhoto { PHOTO_URL },
-            findAuthor = { author },
+            findAuthorUid = { authorUid },
             addPost = { _, _ -> }
         )
 
@@ -73,7 +72,7 @@ class PostSharingTest {
     fun sharePost_postAdded_deletesNothing() = runTest {
         val photo = FakePostPhoto { PHOTO_URL }
 
-        sharePost(photo = photo, findAuthor = { author }, addPost = { _, _ -> })
+        sharePost(photo = photo, findAuthorUid = { authorUid }, addPost = { _, _ -> })
 
         assertEquals(emptyList<String>(), photo.deletedPhotoUrls)
     }
@@ -85,7 +84,7 @@ class PostSharingTest {
         val error = runCatching {
             sharePost(
                 photo = FakePostPhoto { throw IOException("Upload failed") },
-                findAuthor = { authorFoundAfter(SHORT_WAIT_MILLIS) },
+                findAuthorUid = { authorUidFoundAfter(SHORT_WAIT_MILLIS) },
                 addPost = { _, _ -> isPostAdded = true }
             )
         }.exceptionOrNull()
@@ -101,7 +100,7 @@ class PostSharingTest {
         val error = runCatching {
             sharePost(
                 photo = FakePostPhoto { uploadTaking(SHORT_WAIT_MILLIS) },
-                findAuthor = { throw IllegalStateException("Profile unreadable") },
+                findAuthorUid = { throw IllegalStateException("Profile unreadable") },
                 addPost = { _, _ -> isPostAdded = true }
             )
         }.exceptionOrNull()
@@ -117,7 +116,7 @@ class PostSharingTest {
         runCatching {
             sharePost(
                 photo = photo,
-                findAuthor = {
+                findAuthorUid = {
                     delay(SHORT_WAIT_MILLIS)
                     throw IllegalStateException("Profile unreadable")
                 },
@@ -135,7 +134,7 @@ class PostSharingTest {
         val error = runCatching {
             sharePost(
                 photo = FakePostPhoto { uploadTaking(SHORT_WAIT_MILLIS) },
-                findAuthor = { null },
+                findAuthorUid = { null },
                 addPost = { _, _ -> isPostAdded = true }
             )
         }.exceptionOrNull()
@@ -151,7 +150,7 @@ class PostSharingTest {
         val error = runCatching {
             sharePost(
                 photo = photo,
-                findAuthor = {
+                findAuthorUid = {
                     delay(SHORT_WAIT_MILLIS)
                     null
                 },
@@ -177,7 +176,7 @@ class PostSharingTest {
                         throw error
                     }
                 },
-                findAuthor = {
+                findAuthorUid = {
                     delay(SHORT_WAIT_MILLIS)
                     null
                 },
@@ -195,7 +194,7 @@ class PostSharingTest {
         runCatching {
             sharePost(
                 photo = photo,
-                findAuthor = {
+                findAuthorUid = {
                     delay(SHORT_WAIT_MILLIS)
                     null
                 },
@@ -213,7 +212,7 @@ class PostSharingTest {
         val error = runCatching {
             sharePost(
                 photo = photo,
-                findAuthor = { author },
+                findAuthorUid = { authorUid },
                 addPost = { _, _ -> throw IOException("Could not add the post") }
             )
         }.exceptionOrNull()
@@ -228,7 +227,7 @@ class PostSharingTest {
         val sharing = launch {
             sharePost(
                 photo = photo,
-                findAuthor = { authorFoundAfter(LONG_WAIT_MILLIS) },
+                findAuthorUid = { authorUidFoundAfter(LONG_WAIT_MILLIS) },
                 addPost = { _, _ -> }
             )
         }
@@ -246,7 +245,7 @@ class PostSharingTest {
         val sharing = launch {
             sharePost(
                 photo = photo,
-                findAuthor = { author },
+                findAuthorUid = { authorUid },
                 addPost = { _, _ -> delay(LONG_WAIT_MILLIS) }
             )
         }
@@ -263,9 +262,9 @@ class PostSharingTest {
         return PHOTO_URL
     }
 
-    private suspend fun authorFoundAfter(millis: Long): UserProfile {
+    private suspend fun authorUidFoundAfter(millis: Long): String {
         delay(millis)
-        return author
+        return authorUid
     }
 
     // Uploads with [uploading], and records the URLs of the photos deleted again.

@@ -136,7 +136,7 @@ class VotingViewModel(
         val row = posts.rowOf(postId) ?: return null
         return VotedPost(
             imageUri = posts.imageUri(row),
-            posterInitials = posts.avatarInitials(row),
+            posterInitials = posts.authorInitials(row),
             authorUid = posts.authorUid(row)
         )
     }
