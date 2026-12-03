@@ -35,6 +35,17 @@ internal fun List<DocumentSnapshot>.toPostTable(): PostTable {
     return builder.build()
 }
 
+/** The votes on the post in this snapshot ([PostDocument.voteTallyOf]), or null if there's none. */
+internal fun DocumentSnapshot.toVoteTally(): VoteTally? {
+    if (!exists()) {
+        return null
+    }
+
+    val fields = arrayOfNulls<Any>(postFieldPaths.size)
+    fields.fillFrom(this)
+    return PostDocument.voteTallyOf(fields)
+}
+
 // Overwrites this array with [document]'s fields, in PostDocument.Field order. A post this phone
 // just added has no server time yet; until Firestore sets it, use Firestore's estimate so the
 // post shows up right away.

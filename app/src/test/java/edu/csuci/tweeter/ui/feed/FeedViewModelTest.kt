@@ -3,6 +3,7 @@
 package edu.csuci.tweeter.ui.feed
 
 import edu.csuci.tweeter.data.AccountRepository
+import edu.csuci.tweeter.data.AnimalVote
 import edu.csuci.tweeter.data.BookmarkRepository
 import edu.csuci.tweeter.data.FakeAccountRepository
 import edu.csuci.tweeter.data.FakeBookmarkRepository
@@ -10,24 +11,25 @@ import edu.csuci.tweeter.data.FakeFollowRepository
 import edu.csuci.tweeter.data.FakeLikeRepository
 import edu.csuci.tweeter.data.FakePostLookup
 import edu.csuci.tweeter.data.FakePostRepository
-import edu.csuci.tweeter.data.FakeProfileRepository
+import edu.csuci.tweeter.data.FakeVoteRepository
 import edu.csuci.tweeter.data.FollowRepository
 import edu.csuci.tweeter.data.LikeRepository
 import edu.csuci.tweeter.data.ListenerBookmarkRepository
 import edu.csuci.tweeter.data.PhotoRepository
 import edu.csuci.tweeter.data.Post
+import edu.csuci.tweeter.data.PostBallot
 import edu.csuci.tweeter.data.PostDeleter
 import edu.csuci.tweeter.data.PostLookup
 import edu.csuci.tweeter.data.PostLookupException
 import edu.csuci.tweeter.data.PostRepository
 import edu.csuci.tweeter.data.PostTable
-import edu.csuci.tweeter.data.ProfileRepository
 import edu.csuci.tweeter.data.SAMPLE_POSTS
 import edu.csuci.tweeter.data.UnsavableBookmarkRepository
 import edu.csuci.tweeter.data.UnsavableLikeRepository
-import edu.csuci.tweeter.data.UserProfile
+import edu.csuci.tweeter.data.VoteRepository
 import edu.csuci.tweeter.data.assertSamePosts
 import edu.csuci.tweeter.ui.navigation.ShowPostRequest
+import edu.csuci.tweeter.ui.voting.PostVoter
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -71,7 +73,8 @@ private const val FOLLOWED_NEWER_POST_ID = "followed-newer"
 private const val FOLLOWED_OLDER_POST_ID = "followed-older"
 private const val FOLLOWER_POST_ID = "follower"
 private const val DELETED_POST_ID = "deleted"
-private const val PHOTO_URL = "https://example.com/jordan.jpg"
+private const val POSSUM = "Possum"
+private const val VOTE_ROUND = 0
 
 class FeedViewModelTest {
     private val showInFeedRequest = ShowPostRequest()
@@ -623,40 +626,34 @@ class FeedViewModelTest {
     }
 
     @Test
-    fun uiState_authorWithPhoto_hasTheirPhotoUrl() = runTest {
-        val author = UserProfile.createDefault(FOLLOWED_UID).copy(photoUrl = PHOTO_URL)
-        val viewModel = collectedFeedViewModel(profiles = FakeProfileRepository(listOf(author)))
+    fun userVotes_holdsUsersVotes() = runTest {
+        val vote = AnimalVote(POSSUM, VOTE_ROUND)
+        val votes = FakeVoteRepository(initialVotes = mapOf(likedPostId to vote))
 
-        assertEquals(mapOf(FOLLOWED_UID to PHOTO_URL), viewModel.uiState.value.authorPhotoUrls)
+        val viewModel = feedViewModelFollowingVotes(votes)
+
+        assertEquals(mapOf(likedPostId to vote), viewModel.userVotes.value)
     }
 
     @Test
-    fun uiState_authorWithoutPhoto_leavesThemOut() = runTest {
-        val author = UserProfile.createDefault(FOLLOWED_UID)
-        val viewModel = collectedFeedViewModel(profiles = FakeProfileRepository(listOf(author)))
+    fun toggleVote_savesUsersVote() = runTest {
+        val viewModel = feedViewModelFollowingVotes(FakeVoteRepository())
+        val ballot = PostBallot(likedPostId, VOTE_ROUND, userVote = null)
 
-        assertTrue(viewModel.uiState.value.authorPhotoUrls.isEmpty())
+        viewModel.toggleVote(ballot, POSSUM)
+
+        val expected = mapOf(likedPostId to AnimalVote(POSSUM, VOTE_ROUND))
+        assertEquals(expected, viewModel.userVotes.value)
     }
 
     @Test
-    fun uiState_authorChangesPhoto_hasNewPhotoUrl() = runTest {
-        val author = UserProfile.createDefault(FOLLOWED_UID)
-        val profiles = FakeProfileRepository(listOf(author))
-        val viewModel = collectedFeedViewModel(profiles = profiles)
+    fun reclassify_reclassifiesPost() = runTest {
+        val votes = FakeVoteRepository()
+        val viewModel = feedViewModelFollowingVotes(votes)
 
-        profiles.saveProfile(author.copy(photoUrl = PHOTO_URL))
+        viewModel.reclassify(likedPostId, POSSUM)
 
-        assertEquals(PHOTO_URL, viewModel.uiState.value.authorPhotoUrls[FOLLOWED_UID])
-    }
-
-    @Test
-    fun uiState_profilesNotReadYet_stillHasPosts() = runTest {
-        val viewModel = collectedFeedViewModel(profiles = ProfilelessProfileRepository())
-
-        val uiState = viewModel.uiState.value
-
-        assertFalse(uiState.isLoading)
-        assertTrue(uiState.authorPhotoUrls.isEmpty())
+        assertEquals(mapOf(likedPostId to POSSUM), votes.reclassifiedAnimals.value)
     }
 
     private fun feedViewModel(
@@ -665,12 +662,13 @@ class FeedViewModelTest {
         account: AccountRepository = FakeAccountRepository(USER_UID),
         follows: FollowRepository = FakeFollowRepository(),
         postsDispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(),
+        votes: VoteRepository = FakeVoteRepository(),
         bookmarks: BookmarkRepository = FakeBookmarkRepository(),
-        postLookup: PostLookup = FakePostLookup(SAMPLE_POSTS),
-        profiles: ProfileRepository = FakeProfileRepository()
+        postLookup: PostLookup = FakePostLookup(SAMPLE_POSTS)
     ): FeedViewModel = FeedViewModel(
         postRepository = repository,
         postLiker = PostLiker(likes),
+        postVoter = PostVoter(votes),
         postBookmarker = PostBookmarker(bookmarks),
         postDeleter = PostDeleter(
             postRepository = repository,
@@ -680,7 +678,6 @@ class FeedViewModelTest {
         ),
         accountRepository = account,
         followRepository = follows,
-        profileRepository = profiles,
         showInFeedRequest = showInFeedRequest,
         postLookup = postLookup,
         showOnMapRequest = showOnMapRequest,
@@ -697,8 +694,7 @@ class FeedViewModelTest {
         account: AccountRepository = FakeAccountRepository(USER_UID),
         follows: FollowRepository = FakeFollowRepository(),
         bookmarks: BookmarkRepository = FakeBookmarkRepository(),
-        postLookup: PostLookup = FakePostLookup(SAMPLE_POSTS),
-        profiles: ProfileRepository = FakeProfileRepository()
+        postLookup: PostLookup = FakePostLookup(SAMPLE_POSTS)
     ): FeedViewModel {
         val viewModel = feedViewModel(
             repository,
@@ -707,11 +703,23 @@ class FeedViewModelTest {
             follows,
             postsDispatcher = UnconfinedTestDispatcher(testScheduler),
             bookmarks = bookmarks,
-            postLookup = postLookup,
-            profiles = profiles
+            postLookup = postLookup
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
+        }
+        return viewModel
+    }
+
+    // The user's votes follow [votes] while the test collects them, as they do in the app while
+    // Feed collects them.
+    private fun TestScope.feedViewModelFollowingVotes(votes: VoteRepository): FeedViewModel {
+        val viewModel = feedViewModel(
+            postsDispatcher = UnconfinedTestDispatcher(testScheduler),
+            votes = votes
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.userVotes.collect()
         }
         return viewModel
     }
@@ -781,10 +789,5 @@ class FeedViewModelTest {
         override suspend fun uploadProfilePhoto(photoUri: String): String = ""
 
         override suspend fun deletePhoto(photoUrl: String) = Unit
-    }
-
-    // A repository whose profiles never arrive, like a listener the server hasn't answered yet.
-    private class ProfilelessProfileRepository : ProfileRepository by FakeProfileRepository() {
-        override fun getProfiles(): Flow<List<UserProfile>> = flow { awaitCancellation() }
     }
 }

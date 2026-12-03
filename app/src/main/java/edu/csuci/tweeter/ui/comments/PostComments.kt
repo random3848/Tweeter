@@ -155,6 +155,7 @@ private fun CommentList(
                 key(comment.id) {
                     CommentItem(
                         comment = comment,
+                        authorName = uiState.authorNames.getValue(comment.authorUid),
                         canDelete = loggedInUid != null && comment.authorUid == loggedInUid,
                         isDeleting = comment.id in deletingCommentIds,
                         onDelete = { onDelete(comment.id) }
@@ -177,6 +178,7 @@ private fun CommentsNote(text: String) {
 @Composable
 private fun CommentItem(
     comment: Comment,
+    authorName: String,
     canDelete: Boolean,
     isDeleting: Boolean,
     onDelete: () -> Unit
@@ -193,7 +195,7 @@ private fun CommentItem(
             Text(
                 text = buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                        append(comment.username)
+                        append(authorName)
                     }
                     append(' ')
                     append(comment.text)

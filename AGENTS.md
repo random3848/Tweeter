@@ -14,20 +14,29 @@ Layout:
 - `app/src/main/java/edu/csuci/tweeter/data/`: the models (`Post`, `UserProfile`) and the
   repositories screens use through interfaces (`PostRepository`, `ProfileRepository`,
   `AccountRepository`, `PhotoRepository`, `AnimalRepository`, `LikeRepository`,
-  `BookmarkRepository`). `AppContainer` (owned by `TweeterApplication`) creates one Firebase
-  implementation of each, except `AnimalRepository`, which is `INaturalistAnimalRepository`: it
-  asks iNaturalist's API for animals by their common names, which is what posts store
-  (`animalType`), and for what an animal's page shows (`Animal`). A user's likes are documents under
-  `users/{uid}/likes`, saved in one batch with the post's `likeCount`, which the rules check against
-  each other. The posts a user saved are empty documents under `users/{uid}/bookmarks`, which only
-  they can read. Whether the user liked or saved a post depends on who is looking, so screens hold
-  those posts' IDs as sets, not `PostTable` columns. Screens read posts as one `PostTable`, a
+  `VoteRepository`, `BookmarkRepository`). `AppContainer` (owned by `TweeterApplication`) creates
+  one Firebase implementation of each, except `AnimalRepository`, which is
+  `INaturalistAnimalRepository`: it asks iNaturalist's API for animals by their common names,
+  which is what posts store (`animalType`), and for what an animal's page shows (`Animal`). A
+  user's likes are documents under `users/{uid}/likes`, saved in one batch with the post's
+  `likeCount`, which the rules check against each other. Votes on what animal a post shows work
+  the same way: one per user under `users/{uid}/votes`, saved with the post's `voteCounts` (see
+  `docs/animal-identification/README.md`). The posts a user saved are empty documents under
+  `users/{uid}/bookmarks`, which only they can read. Whether the user liked or saved a post
+  depends on who is looking, so screens hold those posts' IDs as sets, not `PostTable` columns.
+  Screens read posts as one `PostTable`, a
   structure of arrays with one array per `Post` field that a screen shows, and keep rows of it
   (`Int` indices) rather than `Post` objects; something that can outlive its table, such as a map
-  pin, keeps the post's ID instead. `PostDocument` and `ProfileDocument` map the models to
-  Firestore fields, and a field added to `PostDocument` also goes into the `hasOnly` list in
-  `firestore.rules`, and into a `PostTable` column once a screen shows it. `FakePostRepository` is
-  an in-memory `PostRepository` for tests and for working offline.
+  pin, keeps the post's ID instead. Posts and comments store only their author's ID
+  (`authorUid`), never a copy of the author's name or photo, so a user who renames themselves
+  shows the new name on everything they shared: the app's `PostRepository` is a
+  `ProfileJoiningPostRepository` around the Firestore one, which fills in each post's author name,
+  initials and photo (`PostTable.withAuthors`) from every profile, once each time the posts or a
+  profile changes, and comments name their authors from the profiles the same way.
+  `PostDocument` and `ProfileDocument` map the models to Firestore fields, and a field added to
+  `PostDocument` also goes into the `hasOnly` list in `firestore.rules`, and into a `PostTable`
+  column once a screen shows it. `FakePostRepository` is an in-memory `PostRepository` for tests
+  and for working offline.
 - `app/src/main/java/edu/csuci/tweeter/location/`: finding where a photo was taken
   (`PhotoLocator`, from its EXIF tags or the device) and removing its location tags before upload
   (`LocationTagRemover`). `DeviceLocationProvider` (one in `AppContainer`) saves each fix it gets
@@ -490,6 +499,12 @@ Startup:
   which `MainActivity.onCreate` calls, not `Application.onCreate`, since WorkManager also starts
   the process for checks that show no screen. Something not on screen at launch, like the map,
   isn't composed until it's needed.
+- A screen starts reading only after its first frame is drawn, when it first collects its
+  ViewModel's state. So when the app starts afresh, `MainActivity` calls
+  `AppContainer.startReadingPostsForFeed()`, which starts the post table's listener and keeps it
+  collected for 30 s (`FIRST_SCREEN_HOLD_MILLIS`), longer than Feed's first frame takes: Feed finds
+  the posts read, and if nothing collects them by then the listener stops, as it does when a
+  screen stops collecting.
 
 Drawing:
 - Keep the GPU paths on: Compose draws with hardware acceleration, Coil decodes photos off the

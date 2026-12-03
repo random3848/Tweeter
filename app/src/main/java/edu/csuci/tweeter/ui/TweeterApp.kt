@@ -59,6 +59,8 @@ import edu.csuci.tweeter.ui.settings.FollowRequestsRoute
 import edu.csuci.tweeter.ui.settings.SettingsRoute
 import edu.csuci.tweeter.ui.settings.addFollowRequestsScreen
 import edu.csuci.tweeter.ui.settings.addSettingsScreen
+import edu.csuci.tweeter.ui.voting.VotingRoute
+import edu.csuci.tweeter.ui.voting.addVotingScreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
@@ -241,6 +243,16 @@ private fun TweeterNavHost(
                 launchSingleTop = true
             }
         }
+        val openAnimal = { animal: String ->
+            navController.navigate(AnimalRoute(animal)) {
+                launchSingleTop = true
+            }
+        }
+        val openVoting = { postId: String ->
+            navController.navigate(VotingRoute(postId)) {
+                launchSingleTop = true
+            }
+        }
         val openSavedPosts = {
             navController.navigate(SavedPostsRoute) {
                 launchSingleTop = true
@@ -256,6 +268,8 @@ private fun TweeterNavHost(
             onShowOnMap = { navController.navigateToTopLevel(MapRoute) },
             onLogIn = openLogIn,
             onOpenProfile = openUserProfile,
+            onOpenAnimal = openAnimal,
+            onOpenVoting = openVoting,
             topBarActions = {
                 ProfileButton(
                     onClick = {
@@ -268,16 +282,19 @@ private fun TweeterNavHost(
         )
         addSearchScreen(
             onOpenProfile = openUserProfile,
-            onOpenAnimal = { animal ->
-                navController.navigate(AnimalRoute(animal)) {
-                    launchSingleTop = true
-                }
-            }
+            onOpenAnimal = openAnimal
         )
         addAnimalScreen(
             onBack = { navController.navigateUp() },
             onShowOnMap = { navController.navigateToTopLevel(MapRoute) },
             onOpenProfile = openUserProfile,
+            onLogIn = openLogIn,
+            onOpenAnimal = openAnimal,
+            onOpenVoting = openVoting
+        )
+        addVotingScreen(
+            onBack = { navController.navigateUp() },
+            onOpenAnimal = openAnimal,
             onLogIn = openLogIn
         )
         addPostScreen(
@@ -302,7 +319,9 @@ private fun TweeterNavHost(
             onBack = { navController.navigateUp() },
             onShowOnMap = { navController.navigateToTopLevel(MapRoute) },
             onOpenProfile = openUserProfile,
-            onLogIn = openLogIn
+            onLogIn = openLogIn,
+            onOpenAnimal = openAnimal,
+            onOpenVoting = openVoting
         )
         addUserProfileScreen(
             onBack = { navController.navigateUp() },

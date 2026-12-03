@@ -25,6 +25,13 @@ class PostDocumentTest {
     }
 
     @Test
+    fun fieldsOf_post_storesNoCopyOfAuthorsProfile() {
+        val fields = PostDocument.fieldsOf(post)
+
+        assertFalse(fields.keys.any { it in COPIED_PROFILE_FIELDS })
+    }
+
+    @Test
     fun fieldsOf_noAuthor_leavesOutAuthorUid() {
         val fields = PostDocument.fieldsOf(post.copy(authorUid = ""))
 
@@ -56,7 +63,6 @@ class PostDocumentTest {
     @Test
     fun toPost_onlyRequiredFields_fillsDefaults() {
         val fields = mapOf(
-            "username" to "maya.k",
             "latitude" to 34L,
             "longitude" to -119.04,
             "imageUri" to "https://example.com/photo.jpg",
@@ -69,8 +75,6 @@ class PostDocumentTest {
             Post(
                 id = "id",
                 authorUid = "",
-                username = "maya.k",
-                avatar = Avatar(initials = "M"),
                 locationName = "",
                 latitude = 34.0,
                 longitude = -119.04,
@@ -108,10 +112,105 @@ class PostDocumentTest {
     }
 
     @Test
-    fun toPost_missingUsername_returnsNull() {
-        val fields = storedFieldsOf(post) - "username"
+    fun toPost_namedAnimal_keepsConfidence() {
+        val namedPost = post.copy(animalType = "Island fox", confidence = Post.MAX_CONFIDENCE)
+        val fields = storedFieldsOf(namedPost)
 
-        assertNull(PostDocument.toPost(post.id, Field.entries.readFrom(fields)))
+        assertEquals(namedPost, PostDocument.toPost(post.id, Field.entries.readFrom(fields)))
+    }
+
+    @Test
+    fun toPost_noAnimal_dropsConfidence() {
+        val fields = storedFieldsOf(post.copy(animalType = "", confidence = Post.MAX_CONFIDENCE))
+
+        assertNull(PostDocument.toPost(post.id, Field.entries.readFrom(fields))?.confidence)
+    }
+
+    @Test
+    fun toPost_olderPostWithCopyOfAuthorsProfile_ignoresIt() {
+        val fields = storedFieldsOf(post) + COPIED_PROFILE_FIELDS.associateWith { "maya.k" }
+
+        assertEquals(post, PostDocument.toPost(post.id, Field.entries.readFrom(fields)))
+    }
+
+    @Test
+    fun toPost_fieldsOfPostWithVotes_returnsSamePost() {
+        val postWithVotes = post.copy(voteCounts = mapOf(RACCOON to 2), voteRound = VOTE_ROUND)
+        val fields = storedFieldsOf(postWithVotes)
+
+        assertEquals(postWithVotes, PostDocument.toPost(post.id, Field.entries.readFrom(fields)))
+    }
+
+    @Test
+    fun toPost_voteCountsStoredAsLongs_readsThem() {
+        val fields = storedFieldsOf(post) + ("voteCounts" to mapOf(RACCOON to 2L))
+
+        val result = PostDocument.toPost(post.id, Field.entries.readFrom(fields))
+
+        assertEquals(mapOf(RACCOON to 2), result?.voteCounts)
+    }
+
+    @Test
+    fun toPost_voteCountsNotWholePositiveNumbers_dropsThem() {
+        val voteCounts = mapOf(RACCOON to 0L, POSSUM to "2", COYOTE to -1L)
+        val fields = storedFieldsOf(post) + ("voteCounts" to voteCounts)
+
+        val result = PostDocument.toPost(post.id, Field.entries.readFrom(fields))
+
+        assertEquals(emptyMap<String, Int>(), result?.voteCounts)
+    }
+
+    @Test
+    fun toPost_voteCountsNotMap_readsNoVotes() {
+        val fields = storedFieldsOf(post) + ("voteCounts" to "Raccoon")
+
+        val result = PostDocument.toPost(post.id, Field.entries.readFrom(fields))
+
+        assertEquals(emptyMap<String, Int>(), result?.voteCounts)
+    }
+
+    @Test
+    fun voteTallyOf_fieldsOfPostWithVotes_readsItsAnimalRoundAndCounts() {
+        val postWithVotes = post.copy(
+            animalType = RACCOON,
+            voteCounts = mapOf(POSSUM to 2),
+            voteRound = VOTE_ROUND
+        )
+        val fields = storedFieldsOf(postWithVotes)
+
+        val tally = PostDocument.voteTallyOf(Field.entries.readFrom(fields))
+
+        assertEquals(VoteTally(RACCOON, VOTE_ROUND, mapOf(POSSUM to 2)), tally)
+    }
+
+    @Test
+    fun voteTallyOf_noAnimalOrVotes_readsBlankAnimalAndFirstRound() {
+        val tally = PostDocument.voteTallyOf(Field.entries.readFrom(emptyMap()))
+
+        assertEquals(VoteTally(posterAnimal = "", round = 0, voteCounts = emptyMap()), tally)
+    }
+
+    @Test
+    fun reclassifiedFields_namesAnimalAndClearsVotes() {
+        val fields = PostDocument.reclassifiedFields(POSSUM)
+
+        assertEquals(POSSUM, fields["animalType"])
+        assertEquals(emptyMap<String, Int>(), fields["voteCounts"])
+    }
+
+    @Test
+    fun reclassifiedFields_removesConfidence() {
+        val fields = PostDocument.reclassifiedFields(POSSUM)
+
+        assertEquals(FieldValue.delete(), fields["confidence"])
+    }
+
+    @Test
+    fun reclassifiedFields_leavesNextRoundForFirestore() {
+        val fields = PostDocument.reclassifiedFields(POSSUM)
+
+        // Firestore adds one to the round it holds; FieldValue can't tell which change it makes.
+        assertTrue(fields["voteRound"] is FieldValue)
     }
 
     // The fields as Firestore stores them, once it has set the timestamp to post.timestamp.
@@ -120,5 +219,12 @@ class PostDocumentTest {
 
     private companion object {
         const val OUT_OF_RANGE_CONFIDENCE = 6L
+        const val VOTE_ROUND = 3
+        const val RACCOON = "Raccoon"
+        const val POSSUM = "Possum"
+        const val COYOTE = "Coyote"
+
+        // What posts stored of their author's profile before they showed the profile itself.
+        val COPIED_PROFILE_FIELDS = setOf("username", "avatarInitials")
     }
 }

@@ -8,6 +8,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import edu.csuci.tweeter.TweeterApplication
 import edu.csuci.tweeter.data.AccountRepository
+import edu.csuci.tweeter.data.AnimalVote
+import edu.csuci.tweeter.data.PostBallot
 import edu.csuci.tweeter.data.PostDeleter
 import edu.csuci.tweeter.data.PostRepository
 import edu.csuci.tweeter.data.PostRows
@@ -15,6 +17,7 @@ import edu.csuci.tweeter.data.PostTable
 import edu.csuci.tweeter.ui.feed.PostBookmarker
 import edu.csuci.tweeter.ui.feed.PostLiker
 import edu.csuci.tweeter.ui.navigation.ShowPostRequest
+import edu.csuci.tweeter.ui.voting.PostVoter
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -46,8 +49,8 @@ data class AnimalPostsUiState(
 )
 
 /**
- * Holds the posts that name one animal, for [AnimalScreen], and the user's likes and
- * bookmarks of them, and deletes the logged-in user's own posts, as Feed does.
+ * Holds the posts that name one animal, for [AnimalScreen], the user's likes and bookmarks of
+ * them and votes on their animals, and deletes the logged-in user's own posts, as Feed does.
  *
  * @param animal The animal's name, as [PostTable.rowsOfAnimal] matches it.
  * @param postRepository Where the posts come from.
@@ -55,6 +58,8 @@ data class AnimalPostsUiState(
  * @param accountRepository Who is logged in: guests can't like or save posts, and only the user's
  *     own posts show a delete button.
  * @param postLiker Which posts the user liked, and saves the likes [toggleLike] makes.
+ * @param postVoter The user's votes on what animal posts show, and saves the changes
+ *     [toggleVote] and [reclassify] make.
  * @param postBookmarker Which posts the user saved, and saves the bookmarks [toggleBookmark] makes.
  * @param showOnMapRequest Where [showOnMap] asks Map to show a post.
  * @param rowsDispatcher Where the animal's rows are found: off the main thread, since finding
@@ -67,6 +72,7 @@ class AnimalPostsViewModel(
     private val postDeleter: PostDeleter,
     accountRepository: AccountRepository,
     private val postLiker: PostLiker,
+    private val postVoter: PostVoter,
     private val postBookmarker: PostBookmarker,
     private val showOnMapRequest: ShowPostRequest,
     rowsDispatcher: CoroutineDispatcher,
@@ -100,6 +106,10 @@ class AnimalPostsViewModel(
     /** The logged-in user's ID, or null for guests, who can't delete posts. */
     val loggedInUid: StateFlow<String?> = accountRepository.loggedInUid
 
+    /** The user's votes on what animal posts show, by post ID; none for guests. */
+    val userVotes: StateFlow<Map<String, AnimalVote>> =
+        postVoter.userVotes().stateIn(viewModelScope, sharing, emptyMap())
+
     /**
      * Likes the post with [postId], or takes the like back if the user liked it, unless a change
      * to its like is still being saved.
@@ -107,6 +117,27 @@ class AnimalPostsViewModel(
     fun toggleLike(postId: String) {
         val likedPostIds = uiState.value.likedPostIds
         viewModelScope.launch { postLiker.toggle(postId, likedPostIds) }
+    }
+
+    /**
+     * Votes for [animal] instead of the [ballot]'s vote on a post's animal, or takes the vote back
+     * if it already names [animal], unless a change to the post's votes is still being saved.
+     */
+    fun toggleVote(ballot: PostBallot, animal: String) {
+        viewModelScope.launch { postVoter.toggleVote(ballot, animal) }
+    }
+
+    /** Votes for [animal] instead of the [ballot]'s vote, keeping it if it names [animal]. */
+    fun voteFor(ballot: PostBallot, animal: String) {
+        viewModelScope.launch { postVoter.voteFor(ballot, animal) }
+    }
+
+    /**
+     * Has the user's post with [postId] name [animal] instead, which clears its votes, unless a
+     * change to its votes is still being saved.
+     */
+    fun reclassify(postId: String, animal: String) {
+        viewModelScope.launch { postVoter.reclassify(postId, animal) }
     }
 
     /**
@@ -133,7 +164,8 @@ class AnimalPostsViewModel(
 
     companion object {
         /**
-         * Creates an [AnimalPostsViewModel] that reads the app's shared posts, likes and bookmarks.
+         * Creates an [AnimalPostsViewModel] that reads the app's shared posts, likes, votes and
+         * bookmarks.
          *
          * @param animal The animal whose posts it holds.
          */
@@ -146,6 +178,7 @@ class AnimalPostsViewModel(
                     postDeleter = application.container.postDeleter,
                     accountRepository = application.container.accountRepository,
                     postLiker = PostLiker(application.container.likeRepository),
+                    postVoter = PostVoter(application.container.voteRepository),
                     postBookmarker = PostBookmarker(application.container.bookmarkRepository),
                     showOnMapRequest = application.container.showOnMapRequest,
                     rowsDispatcher = Dispatchers.Default,

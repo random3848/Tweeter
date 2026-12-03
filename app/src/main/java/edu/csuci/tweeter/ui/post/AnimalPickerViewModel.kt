@@ -25,8 +25,13 @@ private const val TYPING_PAUSE_MILLIS = 300L
  * choose.
  *
  * A post names its animal with one of the suggestions or leaves it empty, so the field is
- * [isComplete] only then; text the user typed without choosing a suggestion isn't posted. The
- * field searches once the user pauses typing.
+ * [isComplete] only then; text the user typed without choosing a suggestion isn't posted. A post
+ * that names no animal asks others what it is, which the user can also say outright with
+ * [markUnknown]. The field searches once the user pauses typing.
+ *
+ * The dialog that votes for another animal on a post's animal
+ * ([edu.csuci.tweeter.ui.voting.AnimalVoteDialog]) searches with it too, and only reads
+ * [query] and [suggestions].
  *
  * @param animalRepository Where the suggestions come from.
  */
@@ -45,6 +50,13 @@ class AnimalPickerViewModel(private val animalRepository: AnimalRepository) : Vi
     var suggestions by mutableStateOf<List<String>>(emptyList())
         private set
 
+    /**
+     * Whether the user said they don't know what animal it is ([markUnknown]), until they type or
+     * choose one.
+     */
+    var isUnknown by mutableStateOf(false)
+        private set
+
     /** Whether the last search failed, so the field has no suggestions to show. */
     var searchFailed by mutableStateOf(false)
         private set
@@ -54,12 +66,14 @@ class AnimalPickerViewModel(private val animalRepository: AnimalRepository) : Vi
         get() = query.isBlank() || chosenAnimal != null
 
     /**
-     * Sets the field to [text] the user typed, forgetting any chosen animal and failed search, and
-     * searches it unless the user types more first. Blank text hides the suggestions at once.
+     * Sets the field to [text] the user typed, forgetting any chosen animal, failed search and
+     * that they didn't know it, and searches it unless the user types more first. Blank text hides
+     * the suggestions at once.
      */
     fun updateQuery(text: String) {
         query = text
         chosenAnimal = null
+        isUnknown = false
         searchFailed = false
         // Cancelling the previous search keeps its late results from replacing these.
         searchJob?.cancel()
@@ -88,6 +102,7 @@ class AnimalPickerViewModel(private val animalRepository: AnimalRepository) : Vi
         searchJob?.cancel()
         query = animal
         chosenAnimal = animal
+        isUnknown = false
         suggestions = emptyList()
     }
 
@@ -96,8 +111,18 @@ class AnimalPickerViewModel(private val animalRepository: AnimalRepository) : Vi
         searchJob?.cancel()
         query = ""
         chosenAnimal = null
+        isUnknown = false
         suggestions = emptyList()
         searchFailed = false
+    }
+
+    /**
+     * Says the user doesn't know what animal it is, which empties the field, so that the post
+     * names none and asks others.
+     */
+    fun markUnknown() {
+        clear()
+        isUnknown = true
     }
 
     /** Creates ViewModels that search the app's shared [AnimalRepository]. */
