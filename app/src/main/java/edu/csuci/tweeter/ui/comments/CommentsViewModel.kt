@@ -18,11 +18,14 @@ import edu.csuci.tweeter.data.CommentRepository
 import edu.csuci.tweeter.data.ProfileRepository
 import edu.csuci.tweeter.data.UserProfile
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -33,8 +36,8 @@ private const val TAG = "CommentsViewModel"
  * What a post's comments show when opened under it.
  *
  * @property comments The post's comments, oldest first.
- * @property authorNames The name each of their authors has now, by user ID: the default name
- *     ([UserProfile.DEFAULT_DISPLAY_NAME]) for one without a profile.
+ * @property authorNames The name each of their authors has now, by user ID, as
+ *     [UserProfile.createDefault] names one without a profile.
  * @property isLoading Whether the first comments are still loading.
  * @property canComment Whether the user is logged in; guests can only read.
  * @property hasFailed Whether the comments couldn't be read. Logged-in users can still comment.
@@ -54,6 +57,8 @@ data class CommentsUiState(
  * @param commentRepository Where comments are read and added.
  * @param profileRepository Supplies the commenters' names.
  * @param accountRepository Tells who is logged in.
+ * @param namesDispatcher Where the comments' authors are named: off the main thread, since it's a
+ *     pass over every profile.
  * @param sharing When [uiState] follows the comments.
  */
 class CommentsViewModel(
@@ -61,6 +66,7 @@ class CommentsViewModel(
     private val commentRepository: CommentRepository,
     profileRepository: ProfileRepository,
     private val accountRepository: AccountRepository,
+    namesDispatcher: CoroutineDispatcher,
     sharing: SharingStarted
 ) : ViewModel() {
     /**
@@ -81,6 +87,7 @@ class CommentsViewModel(
                 hasFailed = comments == null
             )
         }
+            .flowOn(namesDispatcher)
             .stateIn(viewModelScope, sharing, CommentsUiState())
 
     /** The comment being typed. */
@@ -162,7 +169,9 @@ class CommentsViewModel(
         val profileNames = profiles.associate { profile -> profile.uid to profile.displayName }
         return comments.associate { comment ->
             val authorUid = comment.authorUid
-            authorUid to (profileNames[authorUid] ?: UserProfile.DEFAULT_DISPLAY_NAME)
+            authorUid to profileNames.getOrElse(authorUid) {
+                UserProfile.createDefault(authorUid).displayName
+            }
         }
     }
 
@@ -192,6 +201,7 @@ class CommentsViewModel(
                     commentRepository = application.container.commentRepository,
                     profileRepository = application.container.profileRepository,
                     accountRepository = application.container.accountRepository,
+                    namesDispatcher = Dispatchers.Default,
                     sharing = application.container.whileScreenCollects
                 )
             }

@@ -1,6 +1,8 @@
 package edu.csuci.tweeter.data
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -47,6 +49,17 @@ class ProfileJoiningPostRepositoryTest {
         profiles.saveProfile(UserProfile.createDefault(JORDAN))
 
         assertEquals(1, tables.size)
+    }
+
+    @Test
+    fun getPostTable_profilesNotReadYet_waitsForThem() = runTest {
+        val profilesBeingRead = MutableSharedFlow<List<UserProfile>>()
+        val repository = repositoryOf(listOf(mayasPost), ProfilesBeingRead(profilesBeingRead))
+        val tables = collectedTables(repository)
+
+        profilesBeingRead.emit(listOf(profileOf(MAYA, MAYAS_NAME)))
+
+        assertEquals(listOf(MAYAS_NAME), tables.map { table -> table.authorName(0) })
     }
 
     @Test
@@ -99,4 +112,10 @@ class ProfileJoiningPostRepositoryTest {
 
     private fun profileOf(uid: String, name: String): UserProfile =
         UserProfile.createDefault(uid).copy(displayName = name)
+
+    // Profiles that are still being read until [profiles] emits them.
+    private class ProfilesBeingRead(private val profiles: Flow<List<UserProfile>>) :
+        ProfileRepository by FakeProfileRepository() {
+        override fun getProfiles(): Flow<List<UserProfile>> = profiles
+    }
 }

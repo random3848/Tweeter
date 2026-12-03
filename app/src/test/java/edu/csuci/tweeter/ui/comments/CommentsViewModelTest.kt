@@ -7,11 +7,14 @@ import edu.csuci.tweeter.data.FakeAccountRepository
 import edu.csuci.tweeter.data.FakeCommentRepository
 import edu.csuci.tweeter.data.FakeProfileRepository
 import edu.csuci.tweeter.data.UserProfile
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -105,6 +108,22 @@ class CommentsViewModelTest {
     }
 
     @Test
+    fun uiState_matchesNamesOnNamesDispatcher() = runTest {
+        val namesScheduler = TestCoroutineScheduler()
+        val viewModel = collectedCommentsViewModel(
+            loggedInUid = USER_UID,
+            namesDispatcher = StandardTestDispatcher(namesScheduler)
+        )
+        commentBy(USER_UID)
+        val stateBeforeNamesDispatcherRuns = viewModel.uiState.value
+
+        namesScheduler.advanceUntilIdle()
+
+        assertTrue(stateBeforeNamesDispatcherRuns.isLoading)
+        assertEquals(USERNAME, viewModel.uiState.value.authorNames[USER_UID])
+    }
+
+    @Test
     fun sendComment_clearsDraft() = runTest {
         val viewModel = collectedCommentsViewModel(loggedInUid = USER_UID)
         viewModel.changeDraft(COMMENT_TEXT)
@@ -153,18 +172,25 @@ class CommentsViewModelTest {
         commentRepository.addComment(POST_ID, authorUid = uid, text = COMMENT_TEXT)
     }
 
-    private fun commentsViewModel(loggedInUid: String?): CommentsViewModel = CommentsViewModel(
+    private fun commentsViewModel(
+        loggedInUid: String?,
+        namesDispatcher: CoroutineDispatcher = UnconfinedTestDispatcher()
+    ): CommentsViewModel = CommentsViewModel(
         postId = POST_ID,
         commentRepository = commentRepository,
         profileRepository = profileRepository,
         accountRepository = FakeAccountRepository(initialUid = loggedInUid),
+        namesDispatcher = namesDispatcher,
         sharing = SharingStarted.WhileSubscribed()
     )
 
     // The state follows the repository while the test collects it, as it does while the screen
     // collects it in the app.
-    private fun TestScope.collectedCommentsViewModel(loggedInUid: String?): CommentsViewModel {
-        val viewModel = commentsViewModel(loggedInUid)
+    private fun TestScope.collectedCommentsViewModel(
+        loggedInUid: String?,
+        namesDispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(testScheduler)
+    ): CommentsViewModel {
+        val viewModel = commentsViewModel(loggedInUid, namesDispatcher)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }

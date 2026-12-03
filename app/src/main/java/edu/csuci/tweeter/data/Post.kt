@@ -10,9 +10,10 @@ import java.time.Instant
  *
  * @property id Unique among all posts.
  * @property authorUid The poster's Firebase Authentication ID ([UserProfile.uid]), so their
- *     profile can list their posts. Empty for posts shared while nobody was logged in. Screens
- *     show the poster's name and photo from that profile, as it is now
- *     ([PostTable.withAuthors]), so a post doesn't keep a copy of them.
+ *     profile can list their posts. Every post has one: the rules let only a logged-in user
+ *     share a post, as themselves, and posts are read by their author. Screens show the poster's
+ *     name and photo from that profile, as it is now ([PostTable.withAuthors]), so a post doesn't
+ *     keep a copy of them.
  * @property locationName A human-readable place, such as "Library, oak tree". It is a label for
  *     people; [latitude] and [longitude] are where the pin goes.
  * @property latitude Where the photo was taken, in degrees.

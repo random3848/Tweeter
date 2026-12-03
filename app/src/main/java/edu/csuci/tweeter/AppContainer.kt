@@ -153,14 +153,15 @@ class AppContainer(private val context: Context) {
         get() = profileJoiningPostRepository
 
     /**
-     * Every user's profile, stored in Firestore. Search's list of every profile signs a guest in
-     * first if nobody is, one sign-in at a time with the post repository's, and is parsed on
-     * [Dispatchers.Default].
+     * Every user's profile, stored in Firestore. The list of every profile, which posts, comments
+     * and Search read, is one listener they share. It signs a guest in first if nobody is, one
+     * sign-in at a time with the post repository's, and is parsed on [Dispatchers.Default].
      */
     val profileRepository: ProfileRepository by lazy {
         FirestoreProfileRepository(
             guestSignIn = guestSignIn,
             firestore = FirebaseFirestore.getInstance(),
+            scope = applicationScope,
             dispatcher = Dispatchers.Default
         )
     }

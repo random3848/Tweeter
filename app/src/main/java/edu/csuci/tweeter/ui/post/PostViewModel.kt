@@ -21,9 +21,7 @@ import edu.csuci.tweeter.data.PhotoRepository
 import edu.csuci.tweeter.data.PhotoUploadException
 import edu.csuci.tweeter.data.Post
 import edu.csuci.tweeter.data.PostRepository
-import edu.csuci.tweeter.data.ProfileRepository
 import edu.csuci.tweeter.data.deleteUnusedPhoto
-import edu.csuci.tweeter.data.getLoggedInProfile
 import edu.csuci.tweeter.location.ExifLocationReader
 import edu.csuci.tweeter.location.GeoPoint
 import edu.csuci.tweeter.location.LocationFix
@@ -36,7 +34,6 @@ import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val CAMERA_MESSAGE_KEY = "cameraMessage"
@@ -50,7 +47,6 @@ private const val CAMERA_MESSAGE_KEY = "cameraMessage"
 class PostViewModel(
     private val photoRepository: PhotoRepository,
     private val postRepository: PostRepository,
-    private val profileRepository: ProfileRepository,
     private val accountRepository: AccountRepository,
     private val photoLocator: PhotoLocator<String>,
     private val photo: ChosenPhoto,
@@ -320,12 +316,10 @@ class PostViewModel(
             try {
                 sharePost(
                     photo = LocationFreePhoto(uri),
-                    findAuthor = {
-                        profileRepository.getLoggedInProfile(accountRepository).first()
-                    },
-                    addPost = { uploadedUrl, author ->
+                    findAuthorUid = { accountRepository.loggedInUid.value },
+                    addPost = { uploadedUrl, authorUid ->
                         postRepository.addPost(
-                            newPost(uploadedUrl, point, author.uid, caption, animalType, confidence)
+                            newPost(uploadedUrl, point, authorUid, caption, animalType, confidence)
                         )
                     }
                 )
@@ -398,7 +392,6 @@ class PostViewModel(
                 PostViewModel(
                     photoRepository = application.container.photoRepository,
                     postRepository = application.container.postRepository,
-                    profileRepository = application.container.profileRepository,
                     accountRepository = application.container.accountRepository,
                     photoLocator = PhotoLocator(
                         readExif = { ExifLocationReader(application).read(Uri.parse(it)) },
