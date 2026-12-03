@@ -5,6 +5,7 @@ package edu.csuci.tweeter.ui.animal
 import edu.csuci.tweeter.data.Animal
 import edu.csuci.tweeter.data.AnimalLookupException
 import edu.csuci.tweeter.data.AnimalRepository
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.data.FakeAnimalRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -95,7 +96,7 @@ class AnimalDetailsViewModelTest {
     /** An [AnimalRepository] that answers lookups with [lookup], which a test may change. */
     private class ScriptedAnimalRepository(var lookup: suspend (String) -> Animal?) :
         AnimalRepository {
-        override suspend fun searchAnimals(query: String): List<String> = emptyList()
+        override suspend fun searchAnimals(query: String): List<AnimalSuggestion> = emptyList()
 
         override suspend fun getAnimal(name: String): Animal? = lookup(name)
     }

@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import edu.csuci.tweeter.R
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.ui.post.AnimalPickerViewModel
 
 // The key of the dialog's picker among the screen's ViewModels. A screen opens one dialog at a
@@ -33,14 +34,16 @@ private const val PICKER_KEY = "animalVoteDialog"
  *
  * @param posterNote The note that warns the poster what picking an animal does to their own post,
  *     or null on someone else's post, where picking one votes for it.
- * @param onPick Called with the animal the user picked; the dialog is then closed by the caller.
+ * @param onPick Called with the suggestion the user picked, so the caller can use its name for a
+ *     vote or the whole suggestion, with its group, to reclassify; the dialog is then closed by
+ *     the caller.
  * @param onDismiss Closes the dialog without picking an animal.
  * @param picker Searches the animals as the user types.
  */
 @Composable
 internal fun AnimalVoteDialog(
     @StringRes posterNote: Int?,
-    onPick: (String) -> Unit,
+    onPick: (AnimalSuggestion) -> Unit,
     onDismiss: () -> Unit,
     picker: AnimalPickerViewModel = viewModel(
         key = PICKER_KEY,
@@ -63,9 +66,9 @@ internal fun AnimalVoteDialog(
             AnimalSearch(
                 posterNote = posterNote,
                 picker = picker,
-                onPick = { animal ->
+                onPick = { suggestion ->
                     picker.clear()
-                    onPick(animal)
+                    onPick(suggestion)
                 }
             )
         }
@@ -78,7 +81,7 @@ internal fun AnimalVoteDialog(
 private fun AnimalSearch(
     @StringRes posterNote: Int?,
     picker: AnimalPickerViewModel,
-    onPick: (String) -> Unit
+    onPick: (AnimalSuggestion) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (posterNote != null) {
@@ -103,14 +106,20 @@ private fun AnimalSearch(
         )
         // Bounded, since the dialog doesn't scroll its content itself.
         LazyColumn(modifier = Modifier.heightIn(max = 240.dp)) {
-            items(picker.suggestions, key = { animal -> animal }) { animal ->
+            items(picker.suggestions, key = { suggestion -> suggestion.name }) { suggestion ->
                 Text(
-                    text = animal,
+                    text = suggestion.name,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(role = Role.Button, onClick = { onPick(animal) })
+                        .clickable(
+                            role = Role.Button,
+                            onClick = {
+                                picker.chooseAnimal(suggestion)
+                                onPick(suggestion)
+                            }
+                        )
                         .padding(vertical = 12.dp)
                 )
             }

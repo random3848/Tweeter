@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import edu.csuci.tweeter.TweeterApplication
 import edu.csuci.tweeter.data.AccountRepository
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.data.AnimalVote
 import edu.csuci.tweeter.data.PostBallot
 import edu.csuci.tweeter.data.PostDeleter
@@ -143,10 +144,10 @@ class SavedPostsViewModel(
     }
 
     /**
-     * Has the user's post with [postId] name [animal] instead, which clears its votes, unless a
-     * change to its votes is still being saved.
+     * Has the user's post with [postId] name [animal] instead, with its group,
+     * which clears its votes, unless a change to its votes is still being saved.
      */
-    fun reclassify(postId: String, animal: String) {
+    fun reclassify(postId: String, animal: AnimalSuggestion) {
         viewModelScope.launch { postVoter.reclassify(postId, animal) }
     }
 

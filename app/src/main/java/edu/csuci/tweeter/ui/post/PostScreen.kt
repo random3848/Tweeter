@@ -62,6 +62,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import edu.csuci.tweeter.R
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.location.LocationSource
 import edu.csuci.tweeter.ui.auth.LogInPrompt
 import edu.csuci.tweeter.ui.location.LocationPicker
@@ -432,9 +433,9 @@ private fun PostDetailsForm(postViewModel: PostViewModel, modifier: Modifier = M
         if (showPostDialog) {
             PostDetailsDialog(
                 onDismiss = { showPostDialog = false },
-                onPost = { caption, animalType, confidence ->
+                onPost = { caption, animal, confidence ->
                     showPostDialog = false
-                    postViewModel.uploadPhoto(caption, animalType, confidence)
+                    postViewModel.uploadPhoto(caption, animal, confidence)
                 }
             )
         }
@@ -547,7 +548,7 @@ private fun locationText(status: LocationStatus): String = when (status) {
 @Composable
 private fun PostDetailsDialog(
     onDismiss: () -> Unit,
-    onPost: (String, String, Int) -> Unit,
+    onPost: (String, AnimalSuggestion?, Int) -> Unit,
     animalPicker: AnimalPickerViewModel = viewModel(factory = AnimalPickerViewModel.factory)
 ) {
     var caption by rememberSaveable { mutableStateOf("") }
@@ -588,7 +589,11 @@ private fun PostDetailsDialog(
             Button(
                 enabled = animalPicker.isComplete,
                 onClick = {
-                    onPost(caption, animalPicker.chosenAnimal.orEmpty(), confidence.roundToInt())
+                    onPost(
+                        caption,
+                        animalPicker.chosenAnimal,
+                        confidence.roundToInt()
+                    )
                     animalPicker.clear()
                 }
             ) {

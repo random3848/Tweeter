@@ -15,6 +15,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.google.firebase.FirebaseException
 import edu.csuci.tweeter.TweeterApplication
 import edu.csuci.tweeter.data.AccountRepository
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.data.CameraFile
 import edu.csuci.tweeter.data.CameraFileStore
 import edu.csuci.tweeter.data.PhotoRepository
@@ -293,6 +294,15 @@ class PostViewModel(
         locationStatus = LocationStatus.Located(LocationFix(point, LocationSource.MANUAL))
     }
 
+    /** Uploads the photo with [animalType] and [confidence]. */
+    fun uploadPhoto(caption: String, animalType: String, confidence: Int?) {
+        uploadPhoto(
+            caption,
+            animalType.takeIf { it.isNotBlank() }?.let { AnimalSuggestion(it, "") },
+            confidence
+        )
+    }
+
     /**
      * Uploads the photo at [photoUri] without its location tags and shares it as a post where
      * [locationStatus] says it was taken, by the logged-in user, then forgets the photo. Ignored
@@ -302,7 +312,7 @@ class PostViewModel(
      * A blank [animalType] posts a photo of an animal the user doesn't know, which asks others
      * what it is; [confidence], which is about a named animal, is then left out.
      */
-    fun uploadPhoto(caption: String, animalType: String, confidence: Int?) {
+    fun uploadPhoto(caption: String, animal: AnimalSuggestion?, confidence: Int?) {
         val uri = photo.uri
         val point = (locationStatus as? LocationStatus.Located)?.fix?.point
         if (isUploading || uri == null || point == null) {
@@ -319,7 +329,14 @@ class PostViewModel(
                     findAuthorUid = { accountRepository.loggedInUid.value },
                     addPost = { uploadedUrl, authorUid ->
                         postRepository.addPost(
-                            newPost(uploadedUrl, point, authorUid, caption, animalType, confidence)
+                            newPost(
+                                uploadedUrl,
+                                point,
+                                authorUid,
+                                caption,
+                                animal,
+                                confidence
+                            )
                         )
                     }
                 )
@@ -360,7 +377,7 @@ class PostViewModel(
         point: GeoPoint,
         authorUid: String,
         caption: String,
-        animalType: String,
+        animal: AnimalSuggestion?,
         confidence: Int?
     ): Post = Post(
         id = UUID.randomUUID().toString(),
@@ -376,8 +393,9 @@ class PostViewModel(
         isBookmarked = false,
         // Firestore replaces this with the time it receives the post.
         timestamp = Instant.now(),
-        animalType = animalType,
-        confidence = confidence.takeIf { animalType.isNotBlank() }
+        animalType = animal?.name.orEmpty(),
+        confidence = confidence.takeIf { !animal?.name.isNullOrBlank() },
+        iconicTaxonName = animal?.iconicTaxonName.orEmpty()
     )
 
     /** Creates ViewModels using the app's shared repositories. */

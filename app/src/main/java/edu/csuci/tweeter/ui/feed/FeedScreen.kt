@@ -6,12 +6,16 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,6 +53,7 @@ import edu.csuci.tweeter.ui.voting.VoteActions
  * @param topBarActions Buttons on the right of the top bar, such as the profile button.
  * @param feedViewModel Supplies posts and UI state for the feed.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FeedScreen(
     onShowOnMap: () -> Unit,
@@ -63,6 +68,9 @@ fun FeedScreen(
     val uiState by feedViewModel.uiState.collectAsStateWithLifecycle()
     val loggedInUid by feedViewModel.loggedInUid.collectAsStateWithLifecycle()
     val userVotes by feedViewModel.userVotes.collectAsStateWithLifecycle()
+    var showFilterSheet by rememberSaveable { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState()
+
     // A new list state for each choice, which starts at its first post. One list state kept across
     // choices would keep the post at the top in view, wherever the new choice puts it.
     val listState = rememberSaveable(uiState.choice, saver = LazyListState.Saver) {
@@ -103,31 +111,46 @@ fun FeedScreen(
         FeedChoiceChips(
             choices = uiState.offeredChoices,
             selected = uiState.choice,
-            onSelect = feedViewModel::choose
+            onSelect = feedViewModel::choose,
+            filterState = uiState.filterState,
+            onOpenFilter = { showFilterSheet = true }
         )
         val bodyModifier = Modifier.weight(1f).fillMaxWidth()
 
         // The posts, a spinner while they're read, or [emptyMessage] when there are none.
         @Composable
         fun FeedPosts(isLoading: Boolean, @StringRes emptyMessage: Int) {
-            PostList(
-                listedPosts = uiState.listedPosts,
-                isLoading = isLoading,
-                emptyMessage = stringResource(emptyMessage),
-                loggedInUid = loggedInUid,
-                onShowOnMap = showPostOnMap,
-                onDelete = feedViewModel::deletePost,
-                onOpenProfile = onOpenProfile,
-                onLogIn = onLogIn,
-                modifier = bodyModifier,
-                listState = listState,
-                likes = PostLikes(likedPostIds = uiState.likedPostIds, onLike = likePost),
-                votes = votes,
-                bookmarks = PostBookmarks(
-                    bookmarkedPostIds = uiState.bookmarkedPostIds,
-                    onBookmark = bookmarkPost
+            val isFilteredEmpty =
+                uiState.filterState.isActive && uiState.listedPosts.rows.isEmpty() && !isLoading
+            if (isFilteredEmpty) {
+                CenteredMessage(
+                    text = stringResource(R.string.feed_filtered_empty_message),
+                    modifier = bodyModifier
+                ) {
+                    TextButton(onClick = feedViewModel::clearFilters) {
+                        Text(stringResource(R.string.feed_clear_filters))
+                    }
+                }
+            } else {
+                PostList(
+                    listedPosts = uiState.listedPosts,
+                    isLoading = isLoading,
+                    emptyMessage = stringResource(emptyMessage),
+                    loggedInUid = loggedInUid,
+                    onShowOnMap = showPostOnMap,
+                    onDelete = feedViewModel::deletePost,
+                    onOpenProfile = onOpenProfile,
+                    onLogIn = onLogIn,
+                    modifier = bodyModifier,
+                    listState = listState,
+                    likes = PostLikes(likedPostIds = uiState.likedPostIds, onLike = likePost),
+                    votes = votes,
+                    bookmarks = PostBookmarks(
+                        bookmarkedPostIds = uiState.bookmarkedPostIds,
+                        onBookmark = bookmarkPost
+                    )
                 )
-            )
+            }
         }
         when (uiState.authors) {
             FeedAuthors.Everyone -> {
@@ -156,5 +179,18 @@ fun FeedScreen(
                 }
             }
         }
+    }
+
+    if (showFilterSheet) {
+        FeedFilterBottomSheet(
+            currentFilters = uiState.filterState,
+            canFilterByDistance = uiState.canFilterByDistance,
+            onApply = { categories, distance ->
+                feedViewModel.applyFilters(categories, distance)
+                showFilterSheet = false
+            },
+            onDismiss = { showFilterSheet = false },
+            sheetState = sheetState
+        )
     }
 }

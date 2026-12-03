@@ -30,6 +30,8 @@ import java.time.Instant
  * @property animalType The animal identified by the poster; empty when unspecified.
  * @property confidence Identification confidence from [MIN_CONFIDENCE] to [MAX_CONFIDENCE], or
  *     null when unspecified.
+ * @property iconicTaxonName The iNaturalist group of [animalType], such as "Aves", which decides
+ *     its [PostCategory]; empty when unspecified, as for posts shared before it was saved.
  * @property voteCounts How many users voted for each animal, by its name, on what animal the post
  *     shows, in the current [voteRound]. The poster's own vote, for [animalType], isn't counted.
  * @property voteRound How many times the poster reclassified the post: naming another animal
@@ -52,6 +54,7 @@ data class Post(
     val timestamp: Instant,
     val animalType: String = "",
     val confidence: Int? = null,
+    val iconicTaxonName: String = "",
     val voteCounts: Map<String, Int> = emptyMap(),
     val voteRound: Int = 0
 ) {
