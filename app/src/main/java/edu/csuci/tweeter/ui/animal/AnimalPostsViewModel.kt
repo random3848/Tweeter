@@ -134,8 +134,8 @@ class AnimalPostsViewModel(
     }
 
     /**
-     * Has the user's post with [postId] name [animal] instead, with its group, which clears its votes,
-     * unless a change to its votes is still being saved.
+     * Has the user's post with [postId] name [animal] instead, with its group,
+     * which clears its votes, unless a change to its votes is still being saved.
      */
     fun reclassify(postId: String, animal: AnimalSuggestion) {
         viewModelScope.launch { postVoter.reclassify(postId, animal) }

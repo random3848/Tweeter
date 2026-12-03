@@ -999,8 +999,8 @@ class PostViewModelTest {
         }
     }
 
-    private val MALLARD = "Mallard"
-    private val BIRDS_GROUP = "Aves"
+    private val mallard = "Mallard"
+    private val birdsGroup = "Aves"
 
     @Test
     fun uploadPhoto_withAnimal_sharesPostInItsGroup() {
@@ -1008,7 +1008,7 @@ class PostViewModelTest {
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         viewModel.pickLocation(PICKED_POINT)
 
-        viewModel.uploadPhoto("", AnimalSuggestion(MALLARD, BIRDS_GROUP), null)
+        viewModel.uploadPhoto("", AnimalSuggestion(mallard, birdsGroup), null)
 
         assertEquals(PostCategory.BIRDS, firstPostCategory())
     }
@@ -1019,9 +1019,9 @@ class PostViewModelTest {
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         viewModel.pickLocation(PICKED_POINT)
 
-        viewModel.uploadPhoto("", AnimalSuggestion(MALLARD, BIRDS_GROUP), null)
+        viewModel.uploadPhoto("", AnimalSuggestion(mallard, birdsGroup), null)
 
-        assertEquals(MALLARD, firstPostAnimalType())
+        assertEquals(mallard, firstPostAnimalType())
     }
 
     @Test

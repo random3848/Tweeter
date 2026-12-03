@@ -294,6 +294,7 @@ class PostViewModel(
         locationStatus = LocationStatus.Located(LocationFix(point, LocationSource.MANUAL))
     }
 
+    /** Uploads the photo with [animalType] and [confidence]. */
     fun uploadPhoto(caption: String, animalType: String, confidence: Int?) {
         uploadPhoto(
             caption,

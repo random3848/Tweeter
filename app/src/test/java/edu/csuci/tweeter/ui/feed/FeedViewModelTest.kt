@@ -24,9 +24,9 @@ import edu.csuci.tweeter.data.PostCategory
 import edu.csuci.tweeter.data.PostDeleter
 import edu.csuci.tweeter.data.PostLookup
 import edu.csuci.tweeter.data.PostLookupException
-import edu.csuci.tweeter.data.ProfileRepository
 import edu.csuci.tweeter.data.PostRepository
 import edu.csuci.tweeter.data.PostTable
+import edu.csuci.tweeter.data.ProfileRepository
 import edu.csuci.tweeter.data.SAMPLE_POSTS
 import edu.csuci.tweeter.data.UnsavableBookmarkRepository
 import edu.csuci.tweeter.data.UnsavableLikeRepository

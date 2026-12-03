@@ -133,6 +133,7 @@ class VotingViewModel(
         viewModelScope.launch { postVoter.reclassify(postId, animal) }
     }
 
+    /** Has the user's post name [animalName], clearing suggested animals. */
     fun nameAnimal(animalName: String) {
         nameAnimal(AnimalSuggestion(animalName, ""))
     }

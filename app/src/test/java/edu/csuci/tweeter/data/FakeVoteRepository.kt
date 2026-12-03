@@ -25,7 +25,8 @@ class FakeVoteRepository(
     private val _reclassifiedAnimals = MutableStateFlow(emptyMap<String, AnimalSuggestion>())
 
     /** The animal each reclassified post now names, by the post's ID. */
-    val reclassifiedAnimals: StateFlow<Map<String, AnimalSuggestion>> = _reclassifiedAnimals.asStateFlow()
+    val reclassifiedAnimals: StateFlow<Map<String, AnimalSuggestion>> =
+        _reclassifiedAnimals.asStateFlow()
 
     override fun getVotes(): Flow<Map<String, AnimalVote>> = votes
 

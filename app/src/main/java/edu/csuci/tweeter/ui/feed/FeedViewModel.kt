@@ -101,7 +101,7 @@ private class ListedFeed(
  * @property isLoggedIn Whether a user is logged in, not a guest: the feed lets them like and save
  *     posts, and opens Log in for guests who try.
  * @property filterState The current category and distance filter state.
- * @canFilterByDistance Whether the user's location is known, so the distance chips can
+ * @property canFilterByDistance Whether the user's location is known, so the distance chips can
  *     be used: false while it is being read, or when permission was never granted or location is
  *     off.
  * @property authorPhotoUrls The profile photo URL of each user who has one, by user ID, shown on
@@ -376,8 +376,8 @@ class FeedViewModel(
     }
 
     /**
-     * Has the user's post with [postId] name [animal] instead, with its group, which clears its votes,
-     * unless a change to its votes is still being saved.
+     * Has the user's post with [postId] name [animal] instead, with its group,
+     * which clears its votes, unless a change to its votes is still being saved.
      */
     fun reclassify(postId: String, animal: AnimalSuggestion) {
         viewModelScope.launch { postVoter.reclassify(postId, animal) }

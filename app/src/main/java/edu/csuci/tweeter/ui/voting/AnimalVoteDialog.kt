@@ -32,17 +32,11 @@ private const val PICKER_KEY = "animalVoteDialog"
  * The dialog that asks "What animal do you think it is?": the user searches the animals
  * [edu.csuci.tweeter.data.AnimalRepository] knows, and picks one of them.
  *
-<<<<<<< HEAD
- * @param isOwnPost Whether the post is the user's own, which picking an animal reclassifies, as a
- *     note in the dialog warns.
- * @param onPick Called with the suggestion the user picked, so the caller can use its name for a vote
- *     or the whole suggestion, with its group, to reclassify; the dialog is then closed by the
- *     caller.
-=======
  * @param posterNote The note that warns the poster what picking an animal does to their own post,
  *     or null on someone else's post, where picking one votes for it.
- * @param onPick Called with the animal the user picked; the dialog is then closed by the caller.
->>>>>>> origin/development
+ * @param onPick Called with the suggestion the user picked, so the caller can use its name for a
+ *     vote or the whole suggestion, with its group, to reclassify; the dialog is then closed by
+ *     the caller.
  * @param onDismiss Closes the dialog without picking an animal.
  * @param picker Searches the animals as the user types.
  */

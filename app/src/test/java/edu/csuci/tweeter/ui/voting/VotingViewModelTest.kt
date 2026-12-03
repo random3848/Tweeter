@@ -276,7 +276,10 @@ class VotingViewModelTest {
 
         viewModel.nameAnimal(POSSUM)
 
-        assertEquals(mapOf(UNKNOWN_POST_ID to AnimalSuggestion(POSSUM, "")), votes.reclassifiedAnimals.value)
+        assertEquals(
+            mapOf(UNKNOWN_POST_ID to AnimalSuggestion(POSSUM, "")),
+            votes.reclassifiedAnimals.value
+        )
     }
 
     // The state follows the repositories while the test collects it, as it does in the app while

@@ -2,7 +2,6 @@ package edu.csuci.tweeter.ui.voting
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import edu.csuci.tweeter.data.AnimalSuggestion
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import edu.csuci.tweeter.R
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.ui.CenteredMessage
 import edu.csuci.tweeter.ui.feed.PhotoCard
 import edu.csuci.tweeter.ui.navigation.BackTopBar
@@ -121,7 +121,9 @@ fun VotingScreen(
                                 PickAnimalButton(
                                     label = R.string.animal_vote_suggest,
                                     posterNote = null,
-                                    onPick = { suggestion -> viewModel.suggestAnimal(suggestion.name) }
+                                    onPick = { suggestion ->
+                                        viewModel.suggestAnimal(suggestion.name)
+                                    }
                                 )
                             }
                         )
