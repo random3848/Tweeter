@@ -44,7 +44,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -102,7 +101,7 @@ private class ListedFeed(
  * @property isLoggedIn Whether a user is logged in, not a guest: the feed lets them like and save
  *     posts, and opens Log in for guests who try.
  * @property filterState The current category and distance filter state.
- * @property canFilterByDistance Whether the user's location is known, so the distance chips can
+ * @canFilterByDistance Whether the user's location is known, so the distance chips can
  *     be used: false while it is being read, or when permission was never granted or location is
  *     off.
  * @property authorPhotoUrls The profile photo URL of each user who has one, by user ID, shown on
@@ -141,7 +140,6 @@ data class FeedUiState(
  * @param accountRepository Who is logged in: guests can't like or save posts, and only the user's
  *     own posts show a delete button.
  * @param followRepository Who the user follows, for [FeedChoice.FOLLOWING].
- * @param profileRepository The authors' profiles, whose photos their posts show.
  * @param showInFeedRequest The post another screen asks the feed to show, which it scrolls to,
  *     showing everyone's posts if it shows only followed users and the post's author isn't one of
  *     them.
@@ -162,7 +160,6 @@ class FeedViewModel(
     private val postDeleter: PostDeleter,
     accountRepository: AccountRepository,
     followRepository: FollowRepository,
-    profileRepository: ProfileRepository,
     private val showInFeedRequest: ShowPostRequest,
     private val postLookup: PostLookup,
     private val showOnMapRequest: ShowPostRequest,
@@ -259,28 +256,12 @@ class FeedViewModel(
             .combine(postBookmarker.bookmarkedPostIdsStartingEmpty()) { state, bookmarkedPostIds ->
                 state.copy(bookmarkedPostIds = bookmarkedPostIds)
             }
-            .combine(authorPhotoUrlsStartingEmpty(profileRepository)) { state, authorPhotoUrls ->
-                state.copy(authorPhotoUrls = authorPhotoUrls)
-            }
             .flowOn(postsDispatcher)
             .stateIn(
                 scope = viewModelScope,
                 started = sharing,
                 initialValue = FeedUiState()
             )
-
-    // The photo URL of every user who has one, by ID, starting with none so the posts don't wait
-    // for profiles. The repository reads profiles again when its listener fails.
-    private fun authorPhotoUrlsStartingEmpty(
-        profileRepository: ProfileRepository
-    ): Flow<Map<String, String>> = profileRepository.getProfiles()
-        .map(::photoUrlsOf)
-        .distinctUntilChanged()
-        .onStart { emit(emptyMap()) }
-
-    private fun photoUrlsOf(profiles: List<UserProfile>): Map<String, String> =
-        profiles.filter { profile -> profile.photoUrl.isNotBlank() }
-            .associate { profile -> profile.uid to profile.photoUrl }
 
     /** The user's votes on what animal posts show, by post ID; none for guests. */
     val userVotes: StateFlow<Map<String, AnimalVote>> =
@@ -389,6 +370,11 @@ class FeedViewModel(
         viewModelScope.launch { postVoter.toggleVote(ballot, animal) }
     }
 
+    /** Votes for [animal] instead of the [ballot]'s vote, keeping it if it names [animal]. */
+    fun voteFor(ballot: PostBallot, animal: String) {
+        viewModelScope.launch { postVoter.voteFor(ballot, animal) }
+    }
+
     /**
      * Has the user's post with [postId] name [animal] instead, with its group, which clears its votes,
      * unless a change to its votes is still being saved.
@@ -436,7 +422,6 @@ class FeedViewModel(
                     postDeleter = application.container.postDeleter,
                     accountRepository = application.container.accountRepository,
                     followRepository = application.container.followRepository,
-                    profileRepository = application.container.profileRepository,
                     showInFeedRequest = application.container.showInFeedRequest,
                     postLookup = application.container.postLookup,
                     showOnMapRequest = application.container.showOnMapRequest,

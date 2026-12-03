@@ -8,7 +8,10 @@ import edu.csuci.tweeter.data.PostBallot
  * rather than capturing a table, so it stays the same as new tables arrive.
  *
  * @property onToggleVote Votes for the given animal instead of the given ballot's vote, or takes
- *     the vote back if it already names that animal. Only logged-in users get to vote.
+ *     the vote back if it already names that animal, as tapping an arrow does. Only logged-in
+ *     users get to vote.
+ * @property onVoteFor Votes for the given animal instead of the given ballot's vote, keeping a
+ *     vote that already names it, as picking an animal in a dialog does ([PostVoter.voteFor]).
  * @property onReclassify Has the user's own post with the given ID name the given animal instead,
  *     with its group.
  * @property onOpenAnimal Opens the page of the animal with the given name.
@@ -16,6 +19,7 @@ import edu.csuci.tweeter.data.PostBallot
  */
 internal data class VoteActions(
     val onToggleVote: (ballot: PostBallot, animal: String) -> Unit,
+    val onVoteFor: (ballot: PostBallot, animal: String) -> Unit,
     val onReclassify: (postId: String, animal: AnimalSuggestion) -> Unit,
     val onOpenAnimal: (String) -> Unit,
     val onOpenVoting: (String) -> Unit

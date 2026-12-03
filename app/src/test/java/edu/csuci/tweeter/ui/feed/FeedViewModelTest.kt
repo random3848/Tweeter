@@ -24,13 +24,12 @@ import edu.csuci.tweeter.data.PostCategory
 import edu.csuci.tweeter.data.PostDeleter
 import edu.csuci.tweeter.data.PostLookup
 import edu.csuci.tweeter.data.PostLookupException
+import edu.csuci.tweeter.data.ProfileRepository
 import edu.csuci.tweeter.data.PostRepository
 import edu.csuci.tweeter.data.PostTable
-import edu.csuci.tweeter.data.ProfileRepository
 import edu.csuci.tweeter.data.SAMPLE_POSTS
 import edu.csuci.tweeter.data.UnsavableBookmarkRepository
 import edu.csuci.tweeter.data.UnsavableLikeRepository
-import edu.csuci.tweeter.data.UserProfile
 import edu.csuci.tweeter.data.VoteRepository
 import edu.csuci.tweeter.data.assertSamePosts
 import edu.csuci.tweeter.location.GeoPoint
@@ -80,7 +79,6 @@ private const val FOLLOWED_NEWER_POST_ID = "followed-newer"
 private const val FOLLOWED_OLDER_POST_ID = "followed-older"
 private const val FOLLOWER_POST_ID = "follower"
 private const val DELETED_POST_ID = "deleted"
-private const val PHOTO_URL = "https://example.com/jordan.jpg"
 private const val POSSUM = "Possum"
 private const val MAMMALIA = "Mammalia"
 private const val VOTE_ROUND = 0
@@ -799,43 +797,6 @@ class FeedViewModelTest {
         assertEquals(mapOf(likedPostId to possum), votes.reclassifiedAnimals.value)
     }
 
-    @Test
-    fun uiState_authorWithPhoto_hasTheirPhotoUrl() = runTest {
-        val author = UserProfile.createDefault(FOLLOWED_UID).copy(photoUrl = PHOTO_URL)
-        val viewModel = collectedFeedViewModel(profiles = FakeProfileRepository(listOf(author)))
-
-        assertEquals(mapOf(FOLLOWED_UID to PHOTO_URL), viewModel.uiState.value.authorPhotoUrls)
-    }
-
-    @Test
-    fun uiState_authorWithoutPhoto_leavesThemOut() = runTest {
-        val author = UserProfile.createDefault(FOLLOWED_UID)
-        val viewModel = collectedFeedViewModel(profiles = FakeProfileRepository(listOf(author)))
-
-        assertTrue(viewModel.uiState.value.authorPhotoUrls.isEmpty())
-    }
-
-    @Test
-    fun uiState_authorChangesPhoto_hasNewPhotoUrl() = runTest {
-        val author = UserProfile.createDefault(FOLLOWED_UID)
-        val profiles = FakeProfileRepository(listOf(author))
-        val viewModel = collectedFeedViewModel(profiles = profiles)
-
-        profiles.saveProfile(author.copy(photoUrl = PHOTO_URL))
-
-        assertEquals(PHOTO_URL, viewModel.uiState.value.authorPhotoUrls[FOLLOWED_UID])
-    }
-
-    @Test
-    fun uiState_profilesNotReadYet_stillHasPosts() = runTest {
-        val viewModel = collectedFeedViewModel(profiles = ProfilelessProfileRepository())
-
-        val uiState = viewModel.uiState.value
-
-        assertFalse(uiState.isLoading)
-        assertTrue(uiState.authorPhotoUrls.isEmpty())
-    }
-
     private fun feedViewModel(
         repository: PostRepository = FakePostRepository(),
         likes: LikeRepository = FakeLikeRepository(),
@@ -860,7 +821,6 @@ class FeedViewModelTest {
         ),
         accountRepository = account,
         followRepository = follows,
-        profileRepository = profiles,
         showInFeedRequest = showInFeedRequest,
         postLookup = postLookup,
         showOnMapRequest = showOnMapRequest,
@@ -977,10 +937,5 @@ class FeedViewModelTest {
         override suspend fun uploadProfilePhoto(photoUri: String): String = ""
 
         override suspend fun deletePhoto(photoUrl: String) = Unit
-    }
-
-    // A repository whose profiles never arrive, like a listener the server hasn't answered yet.
-    private class ProfilelessProfileRepository : ProfileRepository by FakeProfileRepository() {
-        override fun getProfiles(): Flow<List<UserProfile>> = flow { awaitCancellation() }
     }
 }

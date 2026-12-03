@@ -12,7 +12,6 @@ import edu.csuci.tweeter.data.CameraFile
 import edu.csuci.tweeter.data.CameraFileStore
 import edu.csuci.tweeter.data.FakeAccountRepository
 import edu.csuci.tweeter.data.FakePostRepository
-import edu.csuci.tweeter.data.FakeProfileRepository
 import edu.csuci.tweeter.data.PhotoRepository
 import edu.csuci.tweeter.data.PhotoUploadException
 import edu.csuci.tweeter.data.PostCategory
@@ -54,6 +53,9 @@ private const val OTHER_CAMERA_ROLL_URI = "content://media/2"
 private const val UPLOADED_URL = "https://example.com/uploaded.jpg"
 private const val LOGGED_IN_UID = "uid"
 private val PICKED_POINT = GeoPoint(latitude = 34.16, longitude = -119.04)
+private const val ANIMAL = "Island fox"
+private const val NO_ANIMAL = ""
+private const val CONFIDENCE = 4
 private val PICKED_FIX = LocationFix(PICKED_POINT, LocationSource.MANUAL)
 private val EXIF_FIX = LocationFix(
     GeoPoint(latitude = 34.2, longitude = -119.2),
@@ -720,6 +722,28 @@ class PostViewModelTest {
     }
 
     @Test
+    fun uploadPhoto_namedAnimal_postsConfidence() {
+        val viewModel = createViewModel(photoRepository = UploadingPhotoRepository())
+        viewModel.choosePhoto(CAMERA_ROLL_URI)
+        viewModel.pickLocation(PICKED_POINT)
+
+        viewModel.uploadPhoto(caption = "", animalType = ANIMAL, confidence = CONFIDENCE)
+
+        assertEquals(CONFIDENCE, postedConfidence())
+    }
+
+    @Test
+    fun uploadPhoto_noAnimal_postsNoConfidence() {
+        val viewModel = createViewModel(photoRepository = UploadingPhotoRepository())
+        viewModel.choosePhoto(CAMERA_ROLL_URI)
+        viewModel.pickLocation(PICKED_POINT)
+
+        viewModel.uploadPhoto(caption = "", animalType = NO_ANIMAL, confidence = CONFIDENCE)
+
+        assertNull(postedConfidence())
+    }
+
+    @Test
     fun uploadPhoto_shared_addsPostAtLocation() {
         val viewModel = createViewModel(photoRepository = UploadingPhotoRepository())
         viewModel.choosePhoto(CAMERA_ROLL_URI)
@@ -854,7 +878,6 @@ class PostViewModelTest {
         return PostViewModel(
             photoRepository = photoRepository,
             postRepository = postRepository,
-            profileRepository = FakeProfileRepository(),
             accountRepository = FakeAccountRepository(initialUid = loggedInUid),
             photoLocator = photoLocator,
             photo = photo,
@@ -895,6 +918,10 @@ class PostViewModelTest {
     )
 
     private fun postCount(): Int = runBlocking { postRepository.getPostTable().first().size }
+
+    // The confidence of the only post shared.
+    private fun postedConfidence(): Int? =
+        runBlocking { postRepository.getPostTable().first().confidence(0) }
 
     private fun firstPostPoint(): GeoPoint = runBlocking {
         val table = postRepository.getPostTable().first()

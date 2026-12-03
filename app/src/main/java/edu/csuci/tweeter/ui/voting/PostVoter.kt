@@ -44,6 +44,17 @@ class PostVoter(private val voteRepository: VoteRepository) {
     }
 
     /**
+     * Votes for [animal] instead of the [ballot]'s vote, as picking an animal in a dialog does,
+     * unless a change to the votes on the post is still being saved. A vote that already names
+     * [animal] is kept ([VoteRequest.changeFrom]), not taken back. A change that can't be saved is
+     * logged; the post then shows the vote as it was.
+     */
+    suspend fun voteFor(ballot: PostBallot, animal: String) {
+        val request = VoteRequest(ballot.postId, ballot.round, animal)
+        changeVotes(ballot.postId) { voteRepository.vote(request) }
+    }
+
+    /**
      * Has the user's post with [postId] name [animal] instead, with its group, which clears its votes,
      * unless a change to its votes is still being saved. One that can't be saved is logged; the post
      * then keeps its animal.

@@ -35,13 +35,14 @@ import edu.csuci.tweeter.ui.voting.VoteActions
  * users they follow. Picking one shows its first post. A label on each post's photo shows the post
  * on Map, and a heart under it likes the post, or opens Log in for guests, who can't, and a button
  * beside it opens its comments, which guests can read. Its animal name control votes on the animal
- * and opens its page, or its voting page while votes disagree. A bookmark at the right end of that
- * row saves the post for the user to view later, or opens Log in for guests. When another screen
- * asks the feed to show a post, as Map's popup does, the feed scrolls to it, first switching from
- * Following to everyone's posts, newest first, if a followed user didn't write it. The logged-in
- * user's own posts have a delete button, which asks before deleting. The first time a user is
- * logged in here, the app asks them, once, to let it notify them about posts, such as rare animals
- * posted near them and popular posts (see [NotificationSetup]).
+ * and opens its page, or its voting page while votes disagree or the poster didn't know the
+ * animal. A bookmark at the right end of that row saves the post for the user to view later, or
+ * opens Log in for guests. When another screen asks the feed to show a post, as Map's popup does,
+ * the feed scrolls to it, first switching from Following to everyone's posts, newest first, if a
+ * followed user didn't write it. The logged-in user's own posts have a delete button, which asks
+ * before deleting. The first time a user is logged in here, the app asks them, once, to let it
+ * notify them about posts, such as rare animals posted near them and popular posts (see
+ * [NotificationSetup]).
  *
  * @param onShowOnMap Opens Map, once the post the user chose is requested there.
  * @param onOpenProfile Opens the selected author's profile.
@@ -97,6 +98,7 @@ fun FeedScreen(
         userVotes = userVotes,
         actions = VoteActions(
             onToggleVote = feedViewModel::toggleVote,
+            onVoteFor = feedViewModel::voteFor,
             onReclassify = feedViewModel::reclassify,
             onOpenAnimal = onOpenAnimal,
             onOpenVoting = onOpenVoting
@@ -146,8 +148,7 @@ fun FeedScreen(
                     bookmarks = PostBookmarks(
                         bookmarkedPostIds = uiState.bookmarkedPostIds,
                         onBookmark = bookmarkPost
-                    ),
-                    authorPhotoUrls = uiState.authorPhotoUrls
+                    )
                 )
             }
         }

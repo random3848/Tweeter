@@ -78,6 +78,15 @@ The meeting left these open; #150 settled them as follows. Revisit any of them a
 - **Wide bar:** the voting page's rows each have a bar showing that animal's share of the votes.
 - **Animal photos:** the voting page has none yet; the iNaturalist photos that animal pages show
   (`Animal`) could supply them.
+- **Unsure posts (#56):** "I don't know what it is" on the post screen leaves the animal blank, with
+  no confidence, so it needs no new field, and posts that never named an animal count as unsure
+  too. Until an animal has more than half of the votes, the name control reads "What animal is
+  this?" in yellow and opens the voting page, which asks the same and has a button to suggest an
+  animal. With nothing to agree with there's no ↑; others' ↓ suggests an animal, which votes for
+  it, and the poster's ↓, read as "Name the animal", names it, as reclassifying does, warning that
+  this clears the suggestions. Once the votes pick an animal the post shows it in green or yellow
+  like a named post, but its name keeps opening the voting page: the animal's page lists posts by
+  the poster's animal (`PostTable.rowsOfAnimal`), so it wouldn't list this one.
 
 ## Dependencies
 
@@ -89,7 +98,7 @@ The meeting left these open; #150 settled them as follows. Revisit any of them a
   past month. Species often observed near the post's location are another option.
 - **Animal details page (#154, built in #174).** The name of a post every vote agrees with opens
   the animal's page (`AnimalScreen`).
-- **Unsure posts (#56).** These open the same voting page, so #56 builds on it.
+- **Unsure posts (#56)** build on the same voting page; see the decisions above.
 - **Correct misidentifications (#61, unassigned)** covers the same ground as this design.
 
 ## Where it lands in the code
@@ -102,4 +111,6 @@ The meeting left these open; #150 settled them as follows. Revisit any of them a
   Reclassifying starts the next round (`voteRound`), so earlier votes stop counting without the
   poster deleting other users' documents.
 - The shown animal and agreement are worked out in `data/AnimalVotes.kt` and kept as `PostTable`
-  columns. The voting page (`ui/voting/VotingScreen.kt`) reads one post's tally when it opens.
+  columns, and `ui/voting/Identification.kt` turns them into the name control's state: unknown,
+  agreed or disputed. The voting page (`ui/voting/VotingScreen.kt`) reads one post's tally when it
+  opens.

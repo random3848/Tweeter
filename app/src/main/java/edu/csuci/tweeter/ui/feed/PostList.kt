@@ -56,9 +56,9 @@ private const val HEADER_KEY = "#header"
  * divider between posts. Each has its author, photo, caption and the poster's confidence, as Feed
  * shows them, and the logged-in user's own posts have a delete button, which asks before deleting.
  * Each also has a like button and its like count, a button that opens its comments under it,
- * where logged-in users can add one, when the poster named an animal, its animal name control
- * ([AnimalVoteControl]), and at the right end a bookmark that saves the post for the user to view
- * later. Other users' posts have a flag that reports them.
+ * where logged-in users can add one, its animal name control ([AnimalVoteControl]), which asks
+ * what animal it is when the poster didn't know, and at the right end a bookmark that saves the
+ * post for the user to view later. Other users' posts have a flag that reports them.
  *
  * @param listedPosts The posts to list.
  * @param isLoading Whether the posts are still being read.
@@ -96,7 +96,6 @@ internal fun PostList(
     bookmarks: PostBookmarks,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
-    authorPhotoUrls: Map<String, String> = emptyMap(),
     header: (@Composable () -> Unit)? = null
 ) {
     when {
@@ -124,7 +123,6 @@ internal fun PostList(
                 likes = likes,
                 votes = votes,
                 bookmarks = bookmarks,
-                authorPhotoUrls = authorPhotoUrls,
                 header = header,
                 modifier = modifier
             )
@@ -175,7 +173,6 @@ private fun PostItems(
     likes: PostLikes,
     votes: PostVotes,
     bookmarks: PostBookmarks,
-    authorPhotoUrls: Map<String, String>,
     header: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier
 ) {
@@ -196,9 +193,9 @@ private fun PostItems(
             val authorUid = posts.authorUid(row)
             PostHeader(
                 postId = postId,
-                avatarInitials = posts.avatarInitials(row),
-                avatarPhotoUrl = authorPhotoUrls[authorUid].orEmpty(),
-                username = posts.username(row),
+                avatarInitials = posts.authorInitials(row),
+                avatarPhotoUrl = posts.authorPhotoUrl(row),
+                username = posts.authorName(row),
                 details = postDetailsText(posts.locationName(row), posts.timestampMillis(row)),
                 authorUid = authorUid,
                 // A guest's ID is null, and a post shared while logged out has no author, so
@@ -233,27 +230,23 @@ private fun PostItems(
                         isOpen = showsComments,
                         onClick = { showsComments = !showsComments }
                     )
-                    val posterAnimal = posts.animalType(row)
-                    // A post whose poster named no animal has none to vote on.
-                    if (posterAnimal.isNotBlank()) {
-                        val round = posts.voteRound(row)
-                        AnimalVoteControl(
-                            postId = postId,
-                            posterAnimal = posterAnimal,
-                            shownAnimal = posts.shownAnimal(row),
-                            agreement = posts.agreement(row),
-                            round = round,
-                            voter = Voter.of(loggedInUid, authorUid),
-                            userVote = votes.userVotes.countedVoteOn(postId, round),
-                            actions = votes.actions,
-                            onLogIn = onLogIn,
-                            // Takes only the width it needs, and cuts a long name short rather
-                            // than pushing the bookmark off the row.
-                            modifier = Modifier
-                                .weight(1f, fill = false)
-                                .padding(start = 4.dp, top = 4.dp)
-                        )
-                    }
+                    val round = posts.voteRound(row)
+                    AnimalVoteControl(
+                        postId = postId,
+                        posterAnimal = posts.animalType(row),
+                        shownAnimal = posts.shownAnimal(row),
+                        agreement = posts.agreement(row),
+                        round = round,
+                        voter = Voter.of(loggedInUid, authorUid),
+                        userVote = votes.userVotes.countedVoteOn(postId, round),
+                        actions = votes.actions,
+                        onLogIn = onLogIn,
+                        // Takes only the width it needs, and cuts a long name short rather than
+                        // pushing the bookmark off the row.
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .padding(start = 4.dp, top = 4.dp)
+                    )
                 }
                 BookmarkButton(
                     isBookmarked = postId in bookmarks.bookmarkedPostIds,

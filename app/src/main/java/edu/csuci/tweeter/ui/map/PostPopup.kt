@@ -63,7 +63,7 @@ internal fun PostPopup(
                 Text(
                     text = stringResource(
                         R.string.post_details,
-                        posts.username(row),
+                        posts.authorName(row),
                         timeAgoText(posts.timestampMillis(row))
                     ),
                     style = MaterialTheme.typography.labelMedium,
