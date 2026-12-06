@@ -42,6 +42,7 @@ private const val AUTHOR_INITIALS = "JR"
 private const val PHOTO_URL = "https://example.com/raccoon.jpg"
 private const val RACCOON = "Raccoon"
 private const val POSSUM = "Possum"
+private const val MAMMALS = "Mammalia"
 private const val COYOTE = "Coyote"
 private const val NO_ANIMAL = ""
 private const val ROUND = 2
@@ -274,10 +275,12 @@ class VotingViewModelTest {
             postId = UNKNOWN_POST_ID
         )
 
-        viewModel.nameAnimal(POSSUM)
+        val possum = AnimalSuggestion(POSSUM, MAMMALS)
+
+        viewModel.nameAnimal(possum)
 
         assertEquals(
-            mapOf(UNKNOWN_POST_ID to AnimalSuggestion(POSSUM, "")),
+            mapOf(UNKNOWN_POST_ID to possum),
             votes.reclassifiedAnimals.value
         )
     }

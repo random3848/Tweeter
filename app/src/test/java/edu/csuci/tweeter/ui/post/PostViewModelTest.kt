@@ -54,7 +54,8 @@ private const val UPLOADED_URL = "https://example.com/uploaded.jpg"
 private const val LOGGED_IN_UID = "uid"
 private val PICKED_POINT = GeoPoint(latitude = 34.16, longitude = -119.04)
 private const val ANIMAL = "Island fox"
-private const val NO_ANIMAL = ""
+private const val MALLARD = "Mallard"
+private const val AVES = "Aves"
 private const val CONFIDENCE = 4
 private val PICKED_FIX = LocationFix(PICKED_POINT, LocationSource.MANUAL)
 private val EXIF_FIX = LocationFix(
@@ -727,7 +728,11 @@ class PostViewModelTest {
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         viewModel.pickLocation(PICKED_POINT)
 
-        viewModel.uploadPhoto(caption = "", animalType = ANIMAL, confidence = CONFIDENCE)
+        viewModel.uploadPhoto(
+            caption = "",
+            animal = AnimalSuggestion(ANIMAL, AVES),
+            confidence = CONFIDENCE
+        )
 
         assertEquals(CONFIDENCE, postedConfidence())
     }
@@ -738,7 +743,7 @@ class PostViewModelTest {
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         viewModel.pickLocation(PICKED_POINT)
 
-        viewModel.uploadPhoto(caption = "", animalType = NO_ANIMAL, confidence = CONFIDENCE)
+        viewModel.uploadPhoto(caption = "", animal = null, confidence = CONFIDENCE)
 
         assertNull(postedConfidence())
     }
@@ -999,16 +1004,13 @@ class PostViewModelTest {
         }
     }
 
-    private val mallard = "Mallard"
-    private val birdsGroup = "Aves"
-
     @Test
     fun uploadPhoto_withAnimal_sharesPostInItsGroup() {
         val viewModel = createViewModel(photoRepository = UploadingPhotoRepository())
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         viewModel.pickLocation(PICKED_POINT)
 
-        viewModel.uploadPhoto("", AnimalSuggestion(mallard, birdsGroup), null)
+        viewModel.uploadPhoto("", AnimalSuggestion(MALLARD, AVES), null)
 
         assertEquals(PostCategory.BIRDS, firstPostCategory())
     }
@@ -1019,9 +1021,9 @@ class PostViewModelTest {
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         viewModel.pickLocation(PICKED_POINT)
 
-        viewModel.uploadPhoto("", AnimalSuggestion(mallard, birdsGroup), null)
+        viewModel.uploadPhoto("", AnimalSuggestion(MALLARD, AVES), null)
 
-        assertEquals(mallard, firstPostAnimalType())
+        assertEquals(MALLARD, firstPostAnimalType())
     }
 
     @Test

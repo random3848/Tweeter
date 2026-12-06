@@ -294,22 +294,13 @@ class PostViewModel(
         locationStatus = LocationStatus.Located(LocationFix(point, LocationSource.MANUAL))
     }
 
-    /** Uploads the photo with [animalType] and [confidence]. */
-    fun uploadPhoto(caption: String, animalType: String, confidence: Int?) {
-        uploadPhoto(
-            caption,
-            animalType.takeIf { it.isNotBlank() }?.let { AnimalSuggestion(it, "") },
-            confidence
-        )
-    }
-
     /**
      * Uploads the photo at [photoUri] without its location tags and shares it as a post where
      * [locationStatus] says it was taken, by the logged-in user, then forgets the photo. Ignored
      * while one runs, while [photoUri] is null, or until the location is known. Fails if nobody
      * is logged in.
      *
-     * A blank [animalType] posts a photo of an animal the user doesn't know, which asks others
+     * A null [animal] posts a photo of an animal the user doesn't know which asks others
      * what it is; [confidence], which is about a named animal, is then left out.
      */
     fun uploadPhoto(caption: String, animal: AnimalSuggestion?, confidence: Int?) {

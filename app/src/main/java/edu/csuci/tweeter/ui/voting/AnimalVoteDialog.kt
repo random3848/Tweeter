@@ -116,7 +116,6 @@ private fun AnimalSearch(
                         .clickable(
                             role = Role.Button,
                             onClick = {
-                                picker.chooseAnimal(suggestion)
                                 onPick(suggestion)
                             }
                         )
