@@ -73,7 +73,11 @@ fun FeedScreen(
 
     // A new list state for each choice, which starts at its first post. One list state kept across
     // choices would keep the post at the top in view, wherever the new choice puts it.
-    val listState = rememberSaveable(uiState.choice, saver = LazyListState.Saver) {
+    val listState = rememberSaveable(
+        uiState.choice,
+        uiState.filterState,
+        saver = LazyListState.Saver
+    ) {
         LazyListState()
     }
 
@@ -113,7 +117,10 @@ fun FeedScreen(
             selected = uiState.choice,
             onSelect = feedViewModel::choose,
             filterState = uiState.filterState,
-            onOpenFilter = { showFilterSheet = true }
+            onOpenFilter = {
+                feedViewModel.refreshLocation()
+                showFilterSheet = true
+            }
         )
         val bodyModifier = Modifier.weight(1f).fillMaxWidth()
 

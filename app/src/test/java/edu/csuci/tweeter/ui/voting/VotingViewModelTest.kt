@@ -42,7 +42,7 @@ private const val AUTHOR_INITIALS = "JR"
 private const val PHOTO_URL = "https://example.com/raccoon.jpg"
 private const val RACCOON = "Raccoon"
 private const val POSSUM = "Possum"
-private const val MAMMALS = "Mammalia"
+private const val MAMMALIA = "Mammalia"
 private const val COYOTE = "Coyote"
 private const val NO_ANIMAL = ""
 private const val ROUND = 2
@@ -275,14 +275,11 @@ class VotingViewModelTest {
             postId = UNKNOWN_POST_ID
         )
 
-        val possum = AnimalSuggestion(POSSUM, MAMMALS)
+        val possum = AnimalSuggestion(POSSUM, MAMMALIA)
 
         viewModel.nameAnimal(possum)
 
-        assertEquals(
-            mapOf(UNKNOWN_POST_ID to possum),
-            votes.reclassifiedAnimals.value
-        )
+        assertEquals(mapOf(UNKNOWN_POST_ID to possum), votes.reclassifiedAnimals.value)
     }
 
     // The state follows the repositories while the test collects it, as it does in the app while

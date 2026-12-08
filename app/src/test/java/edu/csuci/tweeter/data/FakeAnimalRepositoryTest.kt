@@ -7,12 +7,11 @@ import org.junit.Test
 
 class FakeAnimalRepositoryTest {
     private val repository = FakeAnimalRepository(
-        animals = listOf("Red-tailed hawk", "Island fox", "Cooper's hawk", "Hawk moth"),
-        groups = mapOf(
-            "Red-tailed hawk" to "Aves",
-            "Island fox" to "Mammalia",
-            "Cooper's hawk" to "Aves",
-            "Hawk moth" to "Insecta"
+        animals = listOf(
+            AnimalSuggestion("Red-tailed hawk", "Aves"),
+            AnimalSuggestion("Island fox", "Mammalia"),
+            AnimalSuggestion("Cooper's hawk", "Aves"),
+            AnimalSuggestion("Hawk moth", "Insecta")
         )
     )
 

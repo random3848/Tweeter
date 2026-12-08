@@ -56,6 +56,7 @@ private val PICKED_POINT = GeoPoint(latitude = 34.16, longitude = -119.04)
 private const val ANIMAL = "Island fox"
 private const val MALLARD = "Mallard"
 private const val AVES = "Aves"
+private const val MAMMALIA = "Mammalia"
 private const val CONFIDENCE = 4
 private val PICKED_FIX = LocationFix(PICKED_POINT, LocationSource.MANUAL)
 private val EXIF_FIX = LocationFix(
@@ -269,7 +270,7 @@ class PostViewModelTest {
         val viewModel = createViewModel(photoRepository = UploadingPhotoRepository())
         takeCameraPhoto(viewModel)
         viewModel.pickLocation(PICKED_POINT)
-        viewModel.uploadPhoto("", null, null)
+        viewModel.uploadPhoto(caption = "", animal = null, confidence = null)
 
         viewModel.choosePhoto(CAMERA_ROLL_URI)
 
@@ -300,7 +301,7 @@ class PostViewModelTest {
         val viewModel = createViewModel(photoRepository = SlowPhotoRepository())
         val cameraUri = takeCameraPhoto(viewModel)
         viewModel.pickLocation(PICKED_POINT)
-        viewModel.uploadPhoto("", null, null)
+        viewModel.uploadPhoto(caption = "", animal = null, confidence = null)
 
         viewModel.retakePhoto()
 
@@ -664,7 +665,7 @@ class PostViewModelTest {
         val viewModel = createViewModel(photoRepository = SlowPhotoRepository())
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         viewModel.pickLocation(PICKED_POINT)
-        viewModel.uploadPhoto("", null, null)
+        viewModel.uploadPhoto(caption = "", animal = null, confidence = null)
 
         viewModel.choosePhoto(OTHER_CAMERA_ROLL_URI)
 
@@ -677,7 +678,7 @@ class PostViewModelTest {
         val cameraUri = takeCameraPhoto(viewModel)
         viewModel.pickLocation(PICKED_POINT)
         val secondFile = startCapture(viewModel)
-        viewModel.uploadPhoto("", null, null)
+        viewModel.uploadPhoto(caption = "", animal = null, confidence = null)
 
         viewModel.onPhotoCaptured(secondFile)
 
@@ -691,7 +692,7 @@ class PostViewModelTest {
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         viewModel.pickLocation(PICKED_POINT)
 
-        viewModel.uploadPhoto("", null, null)
+        viewModel.uploadPhoto(caption = "", animal = null, confidence = null)
 
         assertEquals(ShareStatus.Failed(CAMERA_ROLL_URI), viewModel.shareStatus)
         assertEquals(0, postCount())
@@ -702,7 +703,7 @@ class PostViewModelTest {
         val viewModel = createViewModel(photoRepository = FailingPhotoRepository())
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         viewModel.pickLocation(PICKED_POINT)
-        viewModel.uploadPhoto("", null, null)
+        viewModel.uploadPhoto(caption = "", animal = null, confidence = null)
 
         viewModel.choosePhoto(OTHER_CAMERA_ROLL_URI)
 
@@ -715,7 +716,7 @@ class PostViewModelTest {
         takeCameraPhoto(viewModel)
         viewModel.pickLocation(PICKED_POINT)
 
-        viewModel.uploadPhoto("", null, null)
+        viewModel.uploadPhoto(caption = "", animal = null, confidence = null)
 
         assertNull(viewModel.photoUri)
         assertEquals(CameraMessage.POST_SHARED, viewModel.cameraMessage)
@@ -730,7 +731,7 @@ class PostViewModelTest {
 
         viewModel.uploadPhoto(
             caption = "",
-            animal = AnimalSuggestion(ANIMAL, AVES),
+            animal = AnimalSuggestion(ANIMAL, MAMMALIA),
             confidence = CONFIDENCE
         )
 
@@ -754,9 +755,50 @@ class PostViewModelTest {
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         viewModel.pickLocation(PICKED_POINT)
 
-        viewModel.uploadPhoto("", null, null)
+        viewModel.uploadPhoto(caption = "", animal = null, confidence = null)
 
         assertEquals(PICKED_POINT, firstPostPoint())
+    }
+
+    @Test
+    fun uploadPhoto_withAnimal_sharesPostInItsGroup() {
+        val viewModel = createViewModel(photoRepository = UploadingPhotoRepository())
+        viewModel.choosePhoto(CAMERA_ROLL_URI)
+        viewModel.pickLocation(PICKED_POINT)
+
+        viewModel.uploadPhoto(
+            caption = "",
+            animal = AnimalSuggestion(MALLARD, AVES),
+            confidence = null
+        )
+
+        assertEquals(PostCategory.BIRDS, firstPostCategory())
+    }
+
+    @Test
+    fun uploadPhoto_withAnimal_sharesPostWithItsName() {
+        val viewModel = createViewModel(photoRepository = UploadingPhotoRepository())
+        viewModel.choosePhoto(CAMERA_ROLL_URI)
+        viewModel.pickLocation(PICKED_POINT)
+
+        viewModel.uploadPhoto(
+            caption = "",
+            animal = AnimalSuggestion(MALLARD, AVES),
+            confidence = null
+        )
+
+        assertEquals(MALLARD, firstPostAnimalType())
+    }
+
+    @Test
+    fun uploadPhoto_withoutAnimal_sharesPostInAnimals() {
+        val viewModel = createViewModel(photoRepository = UploadingPhotoRepository())
+        viewModel.choosePhoto(CAMERA_ROLL_URI)
+        viewModel.pickLocation(PICKED_POINT)
+
+        viewModel.uploadPhoto(caption = "", animal = null, confidence = null)
+
+        assertEquals(PostCategory.ANIMALS, firstPostCategory())
     }
 
     @Test
@@ -764,7 +806,7 @@ class PostViewModelTest {
         val viewModel = createViewModel(photoRepository = UploadingPhotoRepository())
         viewModel.choosePhoto(CAMERA_ROLL_URI)
 
-        viewModel.uploadPhoto("", null, null)
+        viewModel.uploadPhoto(caption = "", animal = null, confidence = null)
 
         assertEquals(0, postCount())
     }
@@ -775,7 +817,7 @@ class PostViewModelTest {
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         viewModel.pickLocation(PICKED_POINT)
 
-        viewModel.uploadPhoto("", null, null)
+        viewModel.uploadPhoto(caption = "", animal = null, confidence = null)
 
         assertEquals(ShareStatus.Uploading, viewModel.shareStatus)
     }
@@ -787,7 +829,7 @@ class PostViewModelTest {
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         shareChosenPhoto(viewModel)
 
-        viewModel.uploadPhoto("", null, null)
+        viewModel.uploadPhoto(caption = "", animal = null, confidence = null)
 
         assertEquals(1, photoRepository.uploadCount)
     }
@@ -801,7 +843,7 @@ class PostViewModelTest {
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         viewModel.pickLocation(PICKED_POINT)
 
-        viewModel.uploadPhoto("", null, null)
+        viewModel.uploadPhoto(caption = "", animal = null, confidence = null)
 
         assertEquals(ShareStatus.Failed(CAMERA_ROLL_URI), viewModel.shareStatus)
     }
@@ -812,7 +854,7 @@ class PostViewModelTest {
         viewModel.choosePhoto(CAMERA_ROLL_URI)
         shareChosenPhoto(viewModel)
 
-        viewModel.uploadPhoto("", null, null)
+        viewModel.uploadPhoto(caption = "", animal = null, confidence = null)
 
         assertEquals(ShareStatus.Uploading, viewModel.shareStatus)
     }
@@ -843,7 +885,7 @@ class PostViewModelTest {
     // Shares the chosen photo, at the picked point, with no details.
     private fun shareChosenPhoto(viewModel: PostViewModel) {
         viewModel.pickLocation(PICKED_POINT)
-        viewModel.uploadPhoto("", null, null)
+        viewModel.uploadPhoto(caption = "", animal = null, confidence = null)
     }
 
     // Starts a capture, returning the file the ViewModel created for the picture.
@@ -933,6 +975,16 @@ class PostViewModelTest {
         GeoPoint(latitude = table.latitude(0), longitude = table.longitude(0))
     }
 
+    private fun firstPostCategory(): PostCategory = runBlocking {
+        val table = postRepository.getPostTable().first()
+        table.category(0)
+    }
+
+    private fun firstPostAnimalType(): String = runBlocking {
+        val table = postRepository.getPostTable().first()
+        table.animalType(0)
+    }
+
     private fun contentUriOf(file: File): String = CONTENT_URI_PREFIX + file.name
 
     private fun contentUrisInDirectory(): List<String> =
@@ -1002,48 +1054,5 @@ class PostViewModelTest {
             startedLookups += currentCoroutineContext().job
             return fix.await()
         }
-    }
-
-    @Test
-    fun uploadPhoto_withAnimal_sharesPostInItsGroup() {
-        val viewModel = createViewModel(photoRepository = UploadingPhotoRepository())
-        viewModel.choosePhoto(CAMERA_ROLL_URI)
-        viewModel.pickLocation(PICKED_POINT)
-
-        viewModel.uploadPhoto("", AnimalSuggestion(MALLARD, AVES), null)
-
-        assertEquals(PostCategory.BIRDS, firstPostCategory())
-    }
-
-    @Test
-    fun uploadPhoto_withAnimal_sharesPostWithItsName() {
-        val viewModel = createViewModel(photoRepository = UploadingPhotoRepository())
-        viewModel.choosePhoto(CAMERA_ROLL_URI)
-        viewModel.pickLocation(PICKED_POINT)
-
-        viewModel.uploadPhoto("", AnimalSuggestion(MALLARD, AVES), null)
-
-        assertEquals(MALLARD, firstPostAnimalType())
-    }
-
-    @Test
-    fun uploadPhoto_withoutAnimal_sharesPostInAnimals() {
-        val viewModel = createViewModel(photoRepository = UploadingPhotoRepository())
-        viewModel.choosePhoto(CAMERA_ROLL_URI)
-        viewModel.pickLocation(PICKED_POINT)
-
-        viewModel.uploadPhoto("", null, null)
-
-        assertEquals(PostCategory.ANIMALS, firstPostCategory())
-    }
-
-    private fun firstPostCategory(): PostCategory = runBlocking {
-        val table = postRepository.getPostTable().first()
-        table.category(0)
-    }
-
-    private fun firstPostAnimalType(): String = runBlocking {
-        val table = postRepository.getPostTable().first()
-        table.animalType(0)
     }
 }

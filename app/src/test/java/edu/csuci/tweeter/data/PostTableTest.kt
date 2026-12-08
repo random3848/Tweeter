@@ -72,6 +72,20 @@ class PostTableTest {
     }
 
     @Test
+    fun category_postSavedAsAves_returnsBirds() {
+        val table = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "Aves")))
+
+        assertEquals(PostCategory.BIRDS, table.category(0))
+    }
+
+    @Test
+    fun category_postWithoutGroup_returnsAnimals() {
+        val table = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "")))
+
+        assertEquals(PostCategory.ANIMALS, table.category(0))
+    }
+
+    @Test
     fun shownAnimal_noOtherAnimalHasMajority_isPostersAnimal() {
         val table = tableOfVotes(RACCOON, mapOf(POSSUM to 1))
 
@@ -331,6 +345,14 @@ class PostTableTest {
     }
 
     @Test
+    fun holdsSamePosts_differentGroup_returnsFalse() {
+        val birdTable = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "Aves")))
+        val mammalTable = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "Mammalia")))
+
+        assertFalse(birdTable.holdsSamePosts(mammalTable))
+    }
+
+    @Test
     fun withAuthors_authorHasProfile_showsTheirCurrentNameInitialsAndPhoto() {
         val table = tableOfPostBy(MAYA).withAuthors(listOf(mayasProfile()))
 
@@ -481,23 +503,4 @@ class PostTableTest {
         isBookmarked = false,
         voteCounts = emptyMap()
     )
-
-    @Test
-    fun category_postSavedAsAves_returnsBirds() {
-        val table = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "Aves")))
-        assertEquals(PostCategory.BIRDS, table.category(0))
-    }
-
-    @Test
-    fun category_postWithoutGroup_returnsAnimals() {
-        val table = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "")))
-        assertEquals(PostCategory.ANIMALS, table.category(0))
-    }
-
-    @Test
-    fun holdsSamePosts_differentGroup_returnsFalse() {
-        val table1 = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "Aves")))
-        val table2 = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "Mammalia")))
-        assertFalse(table1.holdsSamePosts(table2))
-    }
 }

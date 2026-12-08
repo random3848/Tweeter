@@ -42,7 +42,10 @@ class AnimalDetailsViewModelTest {
 
     @Test
     fun uiState_knownAnimal_isFoundWithIt() {
-        val viewModel = AnimalDetailsViewModel(ISLAND_FOX, FakeAnimalRepository(listOf(ISLAND_FOX)))
+        val viewModel = AnimalDetailsViewModel(
+            ISLAND_FOX,
+            FakeAnimalRepository(listOf(AnimalSuggestion(ISLAND_FOX, "Mammalia")))
+        )
 
         assertEquals(
             AnimalDetailsUiState.Found(Animal(name = ISLAND_FOX)),
@@ -52,7 +55,10 @@ class AnimalDetailsViewModelTest {
 
     @Test
     fun uiState_unknownAnimal_isNotFound() {
-        val viewModel = AnimalDetailsViewModel(ISLAND_FOX, FakeAnimalRepository(listOf("Coyote")))
+        val viewModel = AnimalDetailsViewModel(
+            ISLAND_FOX,
+            FakeAnimalRepository(listOf(AnimalSuggestion("Coyote", "Mammalia")))
+        )
 
         assertEquals(AnimalDetailsUiState.NotFound, viewModel.uiState.value)
     }

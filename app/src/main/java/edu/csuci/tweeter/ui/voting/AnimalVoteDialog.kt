@@ -113,12 +113,7 @@ private fun AnimalSearch(
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(
-                            role = Role.Button,
-                            onClick = {
-                                onPick(suggestion)
-                            }
-                        )
+                        .clickable(role = Role.Button, onClick = { onPick(suggestion) })
                         .padding(vertical = 12.dp)
                 )
             }

@@ -107,11 +107,6 @@ class AnimalPickerViewModel(private val animalRepository: AnimalRepository) : Vi
         suggestions = emptyList()
     }
 
-    /** Chooses [name] as the post's animal, with no group. */
-    fun chooseAnimal(name: String) {
-        chooseAnimal(AnimalSuggestion(name, ""))
-    }
-
     /** Empties the field, as for a new post. */
     fun clear() {
         searchJob?.cancel()

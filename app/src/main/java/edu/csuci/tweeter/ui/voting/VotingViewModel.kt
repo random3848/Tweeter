@@ -126,8 +126,8 @@ class VotingViewModel(
     }
 
     /**
-     * Has the user's post, which shows no animal, name [animal] and join its group, which clears
-     * the animals other suggested ([PostVoter.reclassify]).
+     * Has the user's post, which shows no animal, name [animal], which clears the animals
+     * others suggested ([PostVoter.reclassify]).
      */
     fun nameAnimal(animal: AnimalSuggestion) {
         viewModelScope.launch { postVoter.reclassify(postId, animal) }

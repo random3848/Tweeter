@@ -19,8 +19,6 @@ import edu.csuci.tweeter.data.PostLookupException
 import edu.csuci.tweeter.data.PostRepository
 import edu.csuci.tweeter.data.PostRows
 import edu.csuci.tweeter.data.PostTable
-import edu.csuci.tweeter.data.ProfileRepository
-import edu.csuci.tweeter.data.UserProfile
 import edu.csuci.tweeter.location.GeoPoint
 import edu.csuci.tweeter.location.RoughLocationSource
 import edu.csuci.tweeter.ui.ChoicePerUser
@@ -104,9 +102,6 @@ private class ListedFeed(
  * @property canFilterByDistance Whether the user's location is known, so the distance chips can
  *     be used: false while it is being read, or when permission was never granted or location is
  *     off.
- * @property authorPhotoUrls The profile photo URL of each user who has one, by user ID, shown on
- *     their posts: none until profiles are read, since the posts don't wait for them, so authors
- *     show their initials meanwhile.
  */
 data class FeedUiState(
     val listedPosts: PostRows = PostRows.EMPTY,
@@ -119,8 +114,7 @@ data class FeedUiState(
     val bookmarkedPostIds: Set<String> = emptySet(),
     val isLoggedIn: Boolean = false,
     val filterState: FeedFilterState = FeedFilterState(),
-    val canFilterByDistance: Boolean = false,
-    val authorPhotoUrls: Map<String, String> = emptyMap()
+    val canFilterByDistance: Boolean = false
 ) {
     /** Every post, newest first, of which the feed shows [listedPosts]. */
     val posts: PostTable
@@ -175,10 +169,6 @@ class FeedViewModel(
     private val filters = MutableStateFlow(FeedFilterState())
 
     private val userLocation = MutableStateFlow<GeoPoint?>(null)
-
-    init {
-        refreshLocation()
-    }
 
     // What the user or guest chose and whose posts it shows, reading who the user follows
     // for Following. Collected once, in [uiState], so they are read once.
@@ -275,9 +265,6 @@ class FeedViewModel(
     /** Applies new category and distance filters. */
     fun applyFilters(categories: Set<PostCategory>, distanceFilter: DistanceFilter) {
         filters.value = FeedFilterState(categories, distanceFilter)
-        if (distanceFilter != DistanceFilter.ANYWHERE) {
-            refreshLocation()
-        }
     }
 
     /** Clears all active filters. */
@@ -285,7 +272,8 @@ class FeedViewModel(
         filters.value = FeedFilterState()
     }
 
-    private fun refreshLocation() {
+    /** Updates the user's rough location, for the distance filter. */
+    fun refreshLocation() {
         viewModelScope.launch { userLocation.value = roughLocationSource.roughLocation() }
     }
 
@@ -376,8 +364,8 @@ class FeedViewModel(
     }
 
     /**
-     * Has the user's post with [postId] name [animal] instead, with its group,
-     * which clears its votes, unless a change to its votes is still being saved.
+     * Has the user's post with [postId] name [animal] instead, with its group, which clears its
+     * votes, unless a change to its votes is still being saved.
      */
     fun reclassify(postId: String, animal: AnimalSuggestion) {
         viewModelScope.launch { postVoter.reclassify(postId, animal) }

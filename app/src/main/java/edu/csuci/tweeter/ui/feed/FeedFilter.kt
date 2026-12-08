@@ -28,8 +28,8 @@ internal fun FeedFilterState.select(listed: PostRows, userLocation: GeoPoint?): 
 /** Whether [row] of [table] passes this filter, as [select] decides it. */
 internal fun FeedFilterState.matches(table: PostTable, row: Int, userLocation: GeoPoint?): Boolean {
     if (categories.isNotEmpty() && table.category(row) !in categories) return false
-    if (!filtersByDistance(userLocation)) return true
-    val here = userLocation ?: return true
+    val here = userLocation
+    if (here == null || distanceFilter == DistanceFilter.ANYWHERE) return true
     return distanceMeters(
         table.latitude(row),
         table.longitude(row),

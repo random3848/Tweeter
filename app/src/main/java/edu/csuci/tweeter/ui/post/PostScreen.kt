@@ -589,11 +589,7 @@ private fun PostDetailsDialog(
             Button(
                 enabled = animalPicker.isComplete,
                 onClick = {
-                    onPost(
-                        caption,
-                        animalPicker.chosenAnimal,
-                        confidence.roundToInt()
-                    )
+                    onPost(caption, animalPicker.chosenAnimal, confidence.roundToInt())
                     animalPicker.clear()
                 }
             ) {

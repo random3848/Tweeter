@@ -126,9 +126,7 @@ class INaturalistAnimalRepositoryTest {
 
         assertEquals(
             listOf("Western Gull"),
-            repository.searchAnimals("western gull").map {
-                it.name
-            }
+            repository.searchAnimals("western gull").map { it.name }
         )
     }
 

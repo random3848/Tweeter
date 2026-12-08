@@ -300,7 +300,7 @@ class PostViewModel(
      * while one runs, while [photoUri] is null, or until the location is known. Fails if nobody
      * is logged in.
      *
-     * A null [animal] posts a photo of an animal the user doesn't know which asks others
+     * A null [animal] posts a photo of an animal the user doesn't know, which asks others
      * what it is; [confidence], which is about a named animal, is then left out.
      */
     fun uploadPhoto(caption: String, animal: AnimalSuggestion?, confidence: Int?) {
@@ -320,14 +320,7 @@ class PostViewModel(
                     findAuthorUid = { accountRepository.loggedInUid.value },
                     addPost = { uploadedUrl, authorUid ->
                         postRepository.addPost(
-                            newPost(
-                                uploadedUrl,
-                                point,
-                                authorUid,
-                                caption,
-                                animal,
-                                confidence
-                            )
+                            newPost(uploadedUrl, point, authorUid, caption, animal, confidence)
                         )
                     }
                 )

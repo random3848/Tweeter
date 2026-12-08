@@ -22,7 +22,11 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnimalPickerViewModelTest {
-    private val animals = listOf("Red-tailed hawk", "Island fox", "Hawk moth")
+    private val animals = listOf(
+        AnimalSuggestion("Red-tailed hawk", "Aves"),
+        AnimalSuggestion("Island fox", "Mammalia"),
+        AnimalSuggestion("Hawk moth", "")
+    )
 
     // Runs the searches' waits for typing to pause in virtual time.
     private val scheduler = TestCoroutineScheduler()
@@ -148,7 +152,7 @@ class AnimalPickerViewModelTest {
     fun markUnknown_emptiesFieldAndForgetsChoice() {
         val viewModel = createViewModel()
         viewModel.updateQuery("fox")
-        viewModel.chooseAnimal("Island fox")
+        viewModel.chooseAnimal(AnimalSuggestion("Island fox", "Mammalia"))
 
         viewModel.markUnknown()
 
@@ -175,7 +179,7 @@ class AnimalPickerViewModelTest {
         val viewModel = createViewModel()
         viewModel.markUnknown()
 
-        viewModel.chooseAnimal("Island fox")
+        viewModel.chooseAnimal(AnimalSuggestion("Island fox", "Mammalia"))
 
         assertFalse(viewModel.isUnknown)
     }
