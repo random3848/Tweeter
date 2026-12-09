@@ -18,6 +18,10 @@ const val MAX_VOTED_ANIMALS = 50
  *     they had none.
  * @property newAnimal The animal the user votes for now, which gains the vote, or null if they
  *     take it back.
+ * @property newAnimal The animal the user votes for now, which gains the vote, or null if they
+ *     take it back.
+ * @property iconicTaxonName The iNaturalist group of [newAnimal], to save with the post's votes
+ *     for it; empty when unknown, or when [newAnimal] already has votes.
  * @throws IllegalArgumentException If [previousAnimal] and [newAnimal] are the same, so that every
  *     change changes some count.
  */
@@ -25,7 +29,8 @@ data class VoteChange(
     val postId: String,
     val round: Int,
     val previousAnimal: String?,
-    val newAnimal: String?
+    val newAnimal: String?,
+    val iconicTaxonName: String = ""
 ) {
     init {
         require(previousAnimal != newAnimal) { "A vote change from $previousAnimal to itself" }

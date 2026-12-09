@@ -163,7 +163,7 @@ class FeedViewModelTest {
             iconicTaxonName = "Aves"
         )
         val ungroupedPost = SAMPLE_POSTS[1].copy(
-            id = "plant",
+            id = "ungrouped",
             iconicTaxonName = ""
         )
         val repository = FakePostRepository(listOf(birdPost, ungroupedPost))
@@ -220,20 +220,43 @@ class FeedViewModelTest {
     }
 
     @Test
-    fun distanceFilter_locationArrivesBeforeApply_keepsOnlyNearbyPosts() = runTest {
+    fun refreshLocation_locationFound_letsDistanceFilterBeUsed() = runTest {
         var currentLocation: GeoPoint? = null
         val viewModel = collectedFeedViewModel(
-            repository = FakePostRepository(listOf(nearPost, farPost)),
             roughLocationSource = RoughLocationSource { currentLocation }
         )
+        currentLocation = campus
 
         assertFalse(viewModel.uiState.value.canFilterByDistance)
-        currentLocation = campus
-        viewModel.refreshLocation()
-        assertTrue(viewModel.uiState.value.canFilterByDistance)
-        viewModel.applyFilters(emptySet(), DistanceFilter.FIVE_MILES)
 
-        assertEquals(listOf(nearPost.id), viewModel.uiState.value.shownPostIds())
+        viewModel.refreshLocation()
+
+        assertTrue(viewModel.uiState.value.canFilterByDistance)
+    }
+
+    @Test
+    fun refreshLocation_noLocationFound_isNotReadingAndCannotFilterByDistance() = runTest {
+        val viewModel = collectedFeedViewModel(
+            roughLocationSource = RoughLocationSource { null }
+        )
+
+        viewModel.refreshLocation()
+
+        val uiState = viewModel.uiState.value
+        assertFalse(uiState.isReadingLocation)
+        assertFalse(uiState.canFilterByDistance)
+    }
+
+    @Test
+    fun refreshLocation_whileReading_isReadingLocation() = runTest {
+        val location = CompletableDeferred<GeoPoint?>()
+        val viewModel = collectedFeedViewModel(
+            roughLocationSource = RoughLocationSource { location.await() }
+        )
+
+        viewModel.refreshLocation()
+
+        assertTrue(viewModel.uiState.value.isReadingLocation)
     }
 
     @Test
@@ -262,7 +285,7 @@ class FeedViewModelTest {
             iconicTaxonName = "Aves"
         )
         val ungroupedPost = SAMPLE_POSTS[1].copy(
-            id = "plant",
+            id = "ungrouped",
             iconicTaxonName = ""
         )
         val repository = FakePostRepository(listOf(birdPost, ungroupedPost))

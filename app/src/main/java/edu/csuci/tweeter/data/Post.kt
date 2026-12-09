@@ -36,6 +36,8 @@ import java.time.Instant
  *     shows, in the current [voteRound]. The poster's own vote, for [animalType], isn't counted.
  * @property voteRound How many times the poster reclassified the post: naming another animal
  *     starts a new round of votes, and votes from earlier rounds no longer count.
+ * @property voteGroups The iNaturalist group of each animal in [voteCounts], by its name. An
+ *     animal missing here has no known group, as for votes cast before groups were saved.
  * @throws IllegalArgumentException If [confidence] is outside that range, so that no screen, table
  *     or repository gets a post with one.
  */
@@ -56,7 +58,8 @@ data class Post(
     val confidence: Int? = null,
     val iconicTaxonName: String = "",
     val voteCounts: Map<String, Int> = emptyMap(),
-    val voteRound: Int = 0
+    val voteRound: Int = 0,
+    val voteGroups: Map<String, String> = emptyMap()
 ) {
     init {
         require(confidence == null || confidence in MIN_CONFIDENCE..MAX_CONFIDENCE) {

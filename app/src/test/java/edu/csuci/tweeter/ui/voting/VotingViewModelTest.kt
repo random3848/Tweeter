@@ -48,6 +48,8 @@ private const val NO_ANIMAL = ""
 private const val ROUND = 2
 
 class VotingViewModelTest {
+    private val possum = AnimalSuggestion(POSSUM, MAMMALIA)
+
     private val storedPosts = FakePostRepository(
         initialPosts = listOf(
             SAMPLE_POSTS[0].copy(
@@ -247,7 +249,7 @@ class VotingViewModelTest {
     fun suggestAnimal_noVote_votesForAnimal() = runTest {
         val viewModel = collectedVotingViewModel(votesOnUnknownPost(), postId = UNKNOWN_POST_ID)
 
-        viewModel.suggestAnimal(POSSUM)
+        viewModel.suggestAnimal(possum)
 
         assertEquals(listOf(POSSUM), viewModel.uiState.value.shares.map { it.animal })
         assertEquals(POSSUM, viewModel.uiState.value.ballot?.userVote)
@@ -261,7 +263,7 @@ class VotingViewModelTest {
         )
         val viewModel = collectedVotingViewModel(votes, postId = UNKNOWN_POST_ID)
 
-        viewModel.suggestAnimal(POSSUM)
+        viewModel.suggestAnimal(possum)
 
         assertEquals(POSSUM, viewModel.uiState.value.ballot?.userVote)
     }
@@ -274,8 +276,6 @@ class VotingViewModelTest {
             loggedInUid = AUTHOR_UID,
             postId = UNKNOWN_POST_ID
         )
-
-        val possum = AnimalSuggestion(POSSUM, MAMMALIA)
 
         viewModel.nameAnimal(possum)
 

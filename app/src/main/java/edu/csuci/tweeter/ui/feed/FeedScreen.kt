@@ -71,8 +71,9 @@ fun FeedScreen(
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState()
 
-    // A new list state for each choice, which starts at its first post. One list state kept across
-    // choices would keep the post at the top in view, wherever the new choice puts it.
+    // A new list state for each choice and filter, which starts at its first post. One list
+    // state kept across choices would keep the post at the top in view, wherever the new choice
+    // puts it.
     val listState = rememberSaveable(
         uiState.choice,
         uiState.filterState,
@@ -192,6 +193,7 @@ fun FeedScreen(
         FeedFilterBottomSheet(
             currentFilters = uiState.filterState,
             canFilterByDistance = uiState.canFilterByDistance,
+            isReadingLocation = uiState.isReadingLocation,
             onApply = { categories, distance ->
                 feedViewModel.applyFilters(categories, distance)
                 showFilterSheet = false

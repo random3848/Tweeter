@@ -39,6 +39,13 @@ class PostDocumentTest {
     }
 
     @Test
+    fun fieldsOf_postWithVoteGroups_storesThem() {
+        val fields = PostDocument.fieldsOf(post.copy(voteGroups = mapOf(POSSUM to MAMMALIA)))
+
+        assertEquals(mapOf(POSSUM to MAMMALIA), fields["voteGroups"])
+    }
+
+    @Test
     fun toPost_fieldsOfPostWithAuthor_returnsSamePost() {
         val postWithAuthor = post.copy(authorUid = "uid")
         val fields = storedFieldsOf(postWithAuthor)
@@ -186,6 +193,15 @@ class PostDocumentTest {
     }
 
     @Test
+    fun toPost_missingVoteGroups_readsNone() {
+        val fields = storedFieldsOf(post) - "voteGroups"
+
+        val result = PostDocument.toPost(post.id, Field.entries.readFrom(fields))
+
+        assertEquals(emptyMap<String, String>(), result?.voteGroups)
+    }
+
+    @Test
     fun voteTallyOf_fieldsOfPostWithVotes_readsItsAnimalRoundAndCounts() {
         val postWithVotes = post.copy(
             animalType = RACCOON,
@@ -212,6 +228,13 @@ class PostDocumentTest {
 
         assertEquals(POSSUM, fields["animalType"])
         assertEquals(emptyMap<String, Int>(), fields["voteCounts"])
+    }
+
+    @Test
+    fun reclassifiedFields_clearsVoteGroups() {
+        val fields = PostDocument.reclassifiedFields(possum)
+
+        assertEquals(emptyMap<String, String>(), fields["voteGroups"])
     }
 
     @Test

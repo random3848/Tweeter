@@ -8,6 +8,7 @@ private const val ROUND = 2
 private const val RACCOON = "Raccoon"
 private const val POSSUM = "Possum"
 private const val COYOTE = "Coyote"
+private const val MAMMALIA = "Mammalia"
 
 class VoteChangeTest {
     @Test
@@ -116,6 +117,31 @@ class VoteChangeTest {
     @Test(expected = IllegalArgumentException::class)
     fun init_noVoteBeforeOrAfter_throws() {
         VoteChange(POST_ID, ROUND, previousAnimal = null, newAnimal = null)
+    }
+
+    @Test
+    fun changeFrom_voteForAnimal_carriesItsGroup() {
+        val request = VoteRequest(POST_ID, ROUND, POSSUM, MAMMALIA)
+
+        val change = request.changeFrom(savedVote = null, postRound = ROUND)
+
+        assertEquals(MAMMALIA, change?.iconicTaxonName)
+    }
+
+    @Test
+    fun changeFrom_voteWithoutGroup_carriesNoGroup() {
+        val request = VoteRequest(POST_ID, ROUND, POSSUM)
+
+        val change = request.changeFrom(savedVote = null, postRound = ROUND)
+
+        assertEquals("", change?.iconicTaxonName)
+    }
+
+    @Test
+    fun voteChange_withGroup_keepsIt() {
+        val change = VoteChange(POST_ID, ROUND, null, POSSUM, MAMMALIA)
+
+        assertEquals(MAMMALIA, change.iconicTaxonName)
     }
 
     // The counts of [animalCount] animals other than this test's named ones, one vote each.

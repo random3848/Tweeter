@@ -68,7 +68,7 @@ class PostVoterTest {
     fun voteFor_animalAlreadyVotedFor_keepsVote() = runTest {
         val votes = votesWithUsersVoteFor(POSSUM)
 
-        PostVoter(votes).voteFor(ballotOf(POST_ID, userVote = POSSUM), POSSUM)
+        PostVoter(votes).voteFor(ballotOf(POST_ID, userVote = POSSUM), possum)
 
         assertEquals(mapOf(POST_ID to AnimalVote(POSSUM, ROUND)), votes.getVotes().first())
     }
@@ -77,7 +77,17 @@ class PostVoterTest {
     fun voteFor_otherAnimal_movesVoteToIt() = runTest {
         val votes = votesWithUsersVoteFor(RACCOON)
 
-        PostVoter(votes).voteFor(ballotOf(POST_ID, userVote = RACCOON), POSSUM)
+        PostVoter(votes).voteFor(ballotOf(POST_ID, userVote = RACCOON), possum)
+
+        assertEquals(mapOf(POST_ID to AnimalVote(POSSUM, ROUND)), votes.getVotes().first())
+    }
+
+    @Test
+    fun voteFor_animalWithGroup_savesVote() = runTest {
+        val votes = FakeVoteRepository()
+        val ballot = PostBallot(POST_ID, ROUND, userVote = null)
+
+        PostVoter(votes).voteFor(ballot, possum)
 
         assertEquals(mapOf(POST_ID to AnimalVote(POSSUM, ROUND)), votes.getVotes().first())
     }

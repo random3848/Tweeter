@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What the feed shows: the [choice] in effect, and the [authors] whose posts it shows. */
@@ -102,6 +103,8 @@ private class ListedFeed(
  * @property canFilterByDistance Whether the user's location is known, so the distance chips can
  *     be used: false while it is being read, or when permission was never granted or location is
  *     off.
+ * @property isReadingLocation Whether the user's location is being read, so that
+ *     [canFilterByDistance] may still become true.
  */
 data class FeedUiState(
     val listedPosts: PostRows = PostRows.EMPTY,
@@ -114,7 +117,8 @@ data class FeedUiState(
     val bookmarkedPostIds: Set<String> = emptySet(),
     val isLoggedIn: Boolean = false,
     val filterState: FeedFilterState = FeedFilterState(),
-    val canFilterByDistance: Boolean = false
+    val canFilterByDistance: Boolean = false,
+    val isReadingLocation: Boolean = false
 ) {
     /** Every post, newest first, of which the feed shows [listedPosts]. */
     val posts: PostTable
@@ -170,6 +174,9 @@ class FeedViewModel(
 
     private val userLocation = MutableStateFlow<GeoPoint?>(null)
 
+    // How many reads of the user's location are running.
+    private val locationReads = MutableStateFlow(0)
+
     // What the user or guest chose and whose posts it shows, reading who the user follows
     // for Following. Collected once, in [uiState], so they are read once.
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -184,8 +191,7 @@ class FeedViewModel(
         .map { chosen -> shownChoiceOf(chosen).order }
         .distinctUntilChanged()
 
-    // Ranked when the user picks an order, and kept for every new table until they pick another,
-    // updating only when posts or order change, so posts don't move as their likes change.
+    // Ranked when the user picks an order, and kept for every new table until they pick another.
     private val rankedPosts: Flow<RankedPosts> =
         combine(postRepository.getPostTable(), order, ::Pair)
             .runningFold(null as RankedPosts?) { previous, (posts, order) ->
@@ -246,6 +252,9 @@ class FeedViewModel(
             .combine(postBookmarker.bookmarkedPostIdsStartingEmpty()) { state, bookmarkedPostIds ->
                 state.copy(bookmarkedPostIds = bookmarkedPostIds)
             }
+            .combine(locationReads) { state, reads ->
+                state.copy(isReadingLocation = reads > 0)
+            }
             .flowOn(postsDispatcher)
             .stateIn(
                 scope = viewModelScope,
@@ -274,7 +283,14 @@ class FeedViewModel(
 
     /** Updates the user's rough location, for the distance filter. */
     fun refreshLocation() {
-        viewModelScope.launch { userLocation.value = roughLocationSource.roughLocation() }
+        viewModelScope.launch {
+            locationReads.update { reads -> reads + 1 }
+            try {
+                userLocation.value = roughLocationSource.roughLocation()
+            } finally {
+                locationReads.update { reads -> reads - 1 }
+            }
+        }
     }
 
     /** Reads who the user follows again, if reading it failed. */
@@ -359,7 +375,7 @@ class FeedViewModel(
     }
 
     /** Votes for [animal] instead of the [ballot]'s vote, keeping it if it names [animal]. */
-    fun voteFor(ballot: PostBallot, animal: String) {
+    fun voteFor(ballot: PostBallot, animal: AnimalSuggestion) {
         viewModelScope.launch { postVoter.voteFor(ballot, animal) }
     }
 

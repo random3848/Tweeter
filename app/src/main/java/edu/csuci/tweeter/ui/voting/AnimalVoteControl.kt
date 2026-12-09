@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import edu.csuci.tweeter.R
+import edu.csuci.tweeter.data.Animal
 import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.data.PostBallot
 import edu.csuci.tweeter.ui.theme.LocalVoteColors
@@ -178,7 +179,7 @@ private fun UserVoteArrows(
     ballot: PostBallot,
     shownAnimal: String,
     onToggleVote: (ballot: PostBallot, animal: String) -> Unit,
-    onVoteFor: (ballot: PostBallot, animal: String) -> Unit
+    onVoteFor: (ballot: PostBallot, animal: AnimalSuggestion) -> Unit
 ) {
     var isPickingAnimal by rememberSaveable(ballot.postId) { mutableStateOf(false) }
     val userVote = ballot.userVote
@@ -207,7 +208,7 @@ private fun UserVoteArrows(
 @Composable
 private fun UserSuggestArrow(
     ballot: PostBallot,
-    onVoteFor: (ballot: PostBallot, animal: String) -> Unit
+    onVoteFor: (ballot: PostBallot, animal: AnimalSuggestion) -> Unit
 ) {
     var isPickingAnimal by rememberSaveable(ballot.postId) { mutableStateOf(false) }
     SuggestArrow(onClick = { isPickingAnimal = true })
@@ -221,14 +222,14 @@ private fun UserSuggestArrow(
 @Composable
 private fun VoteForAnimalDialog(
     ballot: PostBallot,
-    onVoteFor: (ballot: PostBallot, animal: String) -> Unit,
+    onVoteFor: (ballot: PostBallot, animal: AnimalSuggestion) -> Unit,
     onClose: () -> Unit
 ) {
     AnimalVoteDialog(
         posterNote = null,
         onPick = { suggestion ->
             onClose()
-            onVoteFor(ballot, suggestion.name)
+            onVoteFor(ballot, suggestion)
         },
         onDismiss = onClose
     )

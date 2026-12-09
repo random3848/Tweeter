@@ -49,8 +49,8 @@ class PostVoter(private val voteRepository: VoteRepository) {
      * [animal] is kept ([VoteRequest.changeFrom]), not taken back. A change that can't be saved is
      * logged; the post then shows the vote as it was.
      */
-    suspend fun voteFor(ballot: PostBallot, animal: String) {
-        val request = VoteRequest(ballot.postId, ballot.round, animal)
+    suspend fun voteFor(ballot: PostBallot, animal: AnimalSuggestion) {
+        val request = VoteRequest(ballot.postId, ballot.round, animal.name, animal.iconicTaxonName)
         changeVotes(ballot.postId) { voteRepository.vote(request) }
     }
 

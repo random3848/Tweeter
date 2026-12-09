@@ -120,14 +120,14 @@ class VotingViewModel(
      * Votes for [animal], one the user suggests the post shows, instead of the user's current
      * vote, which it keeps if it already names [animal] ([PostVoter.voteFor]).
      */
-    fun suggestAnimal(animal: String) {
+    fun suggestAnimal(animal: AnimalSuggestion) {
         val ballot = uiState.value.ballot ?: return
         viewModelScope.launch { postVoter.voteFor(ballot, animal) }
     }
 
     /**
-     * Has the user's post, which shows no animal, name [animal], which clears the animals
-     * others suggested ([PostVoter.reclassify]).
+     * Has the user's post, which shows no animal, name [animal], which clears the animals others
+     * suggested ([PostVoter.reclassify]).
      */
     fun nameAnimal(animal: AnimalSuggestion) {
         viewModelScope.launch { postVoter.reclassify(postId, animal) }

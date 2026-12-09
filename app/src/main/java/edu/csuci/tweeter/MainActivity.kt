@@ -1,5 +1,6 @@
 package edu.csuci.tweeter
 
+import android.app.UiModeManager
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -7,7 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import edu.csuci.tweeter.notification.PostNotificationTap
 import edu.csuci.tweeter.ui.TweeterApp
 import edu.csuci.tweeter.ui.theme.TweeterTheme
@@ -40,16 +41,22 @@ class MainActivity : ComponentActivity() {
             showTappedPost(intent)
         }
         val themeRepository = (application as TweeterApplication).container.themeRepository
+        val uiModeManager = getSystemService(UiModeManager::class.java)
         setContent {
             val darkTheme = isDarkTheme(themeRepository)
-            DisposableEffect(darkTheme) {
+            SideEffect {
+                val nightMode = if (darkTheme) {
+                    UiModeManager.MODE_NIGHT_YES
+                } else {
+                    UiModeManager.MODE_NIGHT_NO
+                }
+                uiModeManager.setApplicationNightMode(nightMode)
                 val barStyle = if (darkTheme) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
                 } else {
                     SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 }
                 enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
-                onDispose {}
             }
             TweeterTheme(darkTheme) {
                 TweeterApp(feedOpenings = feedOpenings)

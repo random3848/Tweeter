@@ -36,12 +36,12 @@ interface VoteRepository {
     suspend fun vote(request: VoteRequest)
 
     /**
-     * Has the logged-in user's post with [postId] name [animal] instead, with its group,
-     * which takes away its votes and its confidence ([Post.confidence]) and starts its
-     * next [Post.voteRound].
+     * Has the logged-in user's post with [postId] name [animal] instead, with its group, which
+     * takes away its votes and its confidence ([Post.confidence]) and starts its next
+     * [Post.voteRound].
      *
-     * @throws VoteException If it can't be saved, such as when the user didn't
-     *     share the post or it already names [animal].
+     * @throws VoteException If it can't be saved, such as when the user didn't share the post or
+     *     it already names [animal].
      */
     suspend fun reclassify(postId: String, animal: AnimalSuggestion)
 }

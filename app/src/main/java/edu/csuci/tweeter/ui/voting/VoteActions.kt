@@ -19,7 +19,7 @@ import edu.csuci.tweeter.data.PostBallot
  */
 internal data class VoteActions(
     val onToggleVote: (ballot: PostBallot, animal: String) -> Unit,
-    val onVoteFor: (ballot: PostBallot, animal: String) -> Unit,
+    val onVoteFor: (ballot: PostBallot, animal: AnimalSuggestion) -> Unit,
     val onReclassify: (postId: String, animal: AnimalSuggestion) -> Unit,
     val onOpenAnimal: (String) -> Unit,
     val onOpenVoting: (String) -> Unit

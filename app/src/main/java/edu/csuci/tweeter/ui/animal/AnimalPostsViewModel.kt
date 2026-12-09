@@ -129,7 +129,7 @@ class AnimalPostsViewModel(
     }
 
     /** Votes for [animal] instead of the [ballot]'s vote, keeping it if it names [animal]. */
-    fun voteFor(ballot: PostBallot, animal: String) {
+    fun voteFor(ballot: PostBallot, animal: AnimalSuggestion) {
         viewModelScope.launch { postVoter.voteFor(ballot, animal) }
     }
 

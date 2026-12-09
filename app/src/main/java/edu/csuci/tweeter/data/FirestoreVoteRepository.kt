@@ -28,6 +28,9 @@ import kotlinx.coroutines.tasks.await
  * clears its counts, sets its group and starts its next [Post.voteRound], which leaves the votes
  * of earlier rounds uncounted where they are, since only their voters may delete them.
  *
+ * A vote for an animal also saves its group with the post's votes, and the last vote for it takes
+ * the group out again.
+ *
  * The user's votes come from one listener on their votes, set up again whenever someone else logs
  * in, and again with [retryWithBackoff] when it fails, as for [FirestoreLikeRepository]'s likes.
  * A post's votes come from a listener on the post, which signs a guest in first if nobody is
@@ -134,26 +137,50 @@ class FirestoreVoteRepository(
         } else {
             set(vote, VoteDocument.fieldsOf(AnimalVote(newAnimal, change.round)))
         }
-        updateCounts(post, listOfNotNull(change.previousAnimal, newAnimal), countsAfter)
+        updateCounts(post, change, countsAfter)
     }
 
-    // Sets the count of each of [animals] to its count in [countsAfter], or deletes it where it
-    // has none. Field paths name the counts, since an animal's name can hold a dot, which a dotted
-    // path would split at.
+    // Sets the count of each animal [change] moves a vote between to its count in
+    // [countsAfter], or deletes it where it has none, with the group of an animal the vote
+    // adds, and without the group of one that has no votes left. Field paths name them, since
+    // an animal's name can hold a dot, which a dotted path would split at.
     private fun Transaction.updateCounts(
         post: DocumentReference,
-        animals: List<String>,
+        change: VoteChange,
         countsAfter: Map<String, Int>
     ) {
-        val fieldsAndValues = animals.map { animal ->
+        val animals = listOfNotNull(change.previousAnimal, change.newAnimal)
+        val countWrites = animals.map { animal ->
             countPathOf(animal) to (countsAfter[animal] ?: FieldValue.delete())
         }
+        val groupWrites = animals.mapNotNull { animal ->
+            groupWriteOf(animal, change, countsAfter)
+        }
+        val fieldsAndValues = countWrites + groupWrites
         val (firstField, firstValue) = fieldsAndValues.first()
         val otherFieldsAndValues = fieldsAndValues.drop(1).flatMap { (field, value) ->
             listOf(field, value)
         }
         update(post, firstField, firstValue, *otherFieldsAndValues.toTypedArray())
     }
+
+    // The write of [animal]'s group, or null to leave it as it is.
+    private fun groupWriteOf(
+        animal: String,
+        change: VoteChange,
+        countsAfter: Map<String, Int>
+    ): Pair<FieldPath, Any>? = when {
+        animal !in countsAfter -> groupPathOf(animal) to FieldValue.delete()
+
+        animal == change.newAnimal && change.iconicTaxonName.isNotEmpty() -> {
+            groupPathOf(animal) to change.iconicTaxonName
+        }
+
+        else -> null
+    }
+
+    private fun groupPathOf(animal: String): FieldPath =
+        FieldPath.of(PostDocument.Field.VOTE_GROUPS.key, animal)
 
     private fun countPathOf(animal: String): FieldPath =
         FieldPath.of(PostDocument.Field.VOTE_COUNTS.key, animal)

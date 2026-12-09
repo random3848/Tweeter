@@ -41,6 +41,8 @@ private val CategoriesSaver = listSaver<Set<PostCategory>, String>(
  * @param currentFilters The currently active filters, which the picks start as.
  * @param canFilterByDistance Whether the user's location is known: if not, only "anywhere" can
  *     be picked, and the sheet says why.
+ * @param isReadingLocation Whether the location is still being read, in which case the
+ *     sheet doesn't say that location is off.
  * @param onApply Called when the user applies their picks. The caller closes the sheet.
  * @param onDismiss Called when the sheet is dismissed without applying.
  * @param sheetState The state of the bottom sheet.
@@ -50,6 +52,7 @@ private val CategoriesSaver = listSaver<Set<PostCategory>, String>(
 internal fun FeedFilterBottomSheet(
     currentFilters: FeedFilterState,
     canFilterByDistance: Boolean,
+    isReadingLocation: Boolean,
     onApply: (Set<PostCategory>, DistanceFilter) -> Unit,
     onDismiss: () -> Unit,
     sheetState: SheetState
@@ -88,6 +91,7 @@ internal fun FeedFilterBottomSheet(
             DistanceChips(
                 selected = selectedDistance,
                 isLocationKnown = canFilterByDistance,
+                isReadingLocation = isReadingLocation,
                 onSelect = { selectedDistance = it }
             )
             FilterButtons(
@@ -132,6 +136,7 @@ private fun CategoryChips(selected: Set<PostCategory>, onToggle: (PostCategory) 
 private fun DistanceChips(
     selected: DistanceFilter,
     isLocationKnown: Boolean,
+    isReadingLocation: Boolean,
     onSelect: (DistanceFilter) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -150,7 +155,7 @@ private fun DistanceChips(
                 )
             }
         }
-        if (!isLocationKnown) {
+        if (!isLocationKnown && !isReadingLocation) {
             Text(
                 text = stringResource(R.string.filter_location_unavailable),
                 style = MaterialTheme.typography.bodySmall,
