@@ -62,6 +62,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import edu.csuci.tweeter.R
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.location.LocationSource
 import edu.csuci.tweeter.ui.auth.LogInPrompt
 import edu.csuci.tweeter.ui.location.LocationPicker
@@ -443,9 +444,9 @@ private fun PostDetailsForm(postViewModel: PostViewModel, modifier: Modifier = M
         if (showPostDialog) {
             PostDetailsDialog(
                 onDismiss = { showPostDialog = false },
-                onPost = { caption, animalType, confidence ->
+                onPost = { caption, animal, confidence ->
                     showPostDialog = false
-                    postViewModel.uploadPhoto(caption, animalType, confidence)
+                    postViewModel.uploadPhoto(caption, animal, confidence)
                 }
             )
         }
@@ -558,11 +559,15 @@ private fun locationText(status: LocationStatus): String = when (status) {
 @Composable
 private fun PostDetailsDialog(
     onDismiss: () -> Unit,
-    onPost: (String, String, Int) -> Unit,
+    onPost: (String, AnimalSuggestion?, Int) -> Unit,
     animalPicker: AnimalPickerViewModel = viewModel(factory = AnimalPickerViewModel.factory)
 ) {
     var caption by rememberSaveable { mutableStateOf("") }
-    var confidence by rememberSaveable { mutableStateOf(3f) }
+    // Confidence is about the animal the post names, so it's asked only while one is chosen. It
+    // starts over when the user says they don't know the animal, but not while they edit its
+    // name, which unchooses it until they pick a suggestion again.
+    val namesAnimal = animalPicker.chosenAnimal != null
+    var confidence by rememberSaveable(animalPicker.isUnknown) { mutableStateOf(3f) }
     // The picker outlives the dialog, so it's emptied on close, as the caption is.
     val close = {
         animalPicker.clear()
@@ -580,20 +585,22 @@ private fun PostDetailsDialog(
                     label = { Text("Caption") }
                 )
                 AnimalField(picker = animalPicker)
-                Text("Confidence: ${confidence.roundToInt()} of 5")
-                Slider(
-                    value = confidence,
-                    onValueChange = { confidence = it },
-                    valueRange = 1f..5f,
-                    steps = 3
-                )
+                if (namesAnimal) {
+                    Text("Confidence: ${confidence.roundToInt()} of 5")
+                    Slider(
+                        value = confidence,
+                        onValueChange = { confidence = it },
+                        valueRange = 1f..5f,
+                        steps = 3
+                    )
+                }
             }
         },
         confirmButton = {
             Button(
                 enabled = animalPicker.isComplete,
                 onClick = {
-                    onPost(caption, animalPicker.chosenAnimal.orEmpty(), confidence.roundToInt())
+                    onPost(caption, animalPicker.chosenAnimal, confidence.roundToInt())
                     animalPicker.clear()
                 }
             ) {

@@ -22,12 +22,6 @@ object PostDocument {
         /** The poster's ID. */
         AUTHOR_UID("authorUid"),
 
-        /** The poster's name. */
-        USERNAME("username"),
-
-        /** The initials on the poster's avatar. */
-        AVATAR_INITIALS("avatarInitials"),
-
         /** The place the photo was taken. */
         LOCATION_NAME("locationName"),
 
@@ -58,11 +52,17 @@ object PostDocument {
         /** How sure the poster is of [ANIMAL_TYPE], 1 to 5. */
         CONFIDENCE("confidence"),
 
+        /** The iNaturalist group of [ANIMAL_TYPE], such as "Aves". */
+        ICONIC_TAXON_NAME("iconicTaxonName"),
+
         /** How many users voted for each animal, a map from its name to the count. */
         VOTE_COUNTS("voteCounts"),
 
         /** How many times the poster reclassified the post. */
-        VOTE_ROUND("voteRound")
+        VOTE_ROUND("voteRound"),
+
+        /** The iNaturalist group of each voted animal, a map from its name to the group. */
+        VOTE_GROUPS("voteGroups")
     }
 
     /**
@@ -70,8 +70,6 @@ object PostDocument {
      * [Field.AUTHOR_UID] left out when it is empty.
      */
     fun fieldsOf(post: Post): Map<String, Any> = buildMap {
-        put(Field.USERNAME.key, post.username)
-        put(Field.AVATAR_INITIALS.key, post.avatar.initials)
         put(Field.LOCATION_NAME.key, post.locationName)
         put(Field.LATITUDE.key, post.latitude)
         put(Field.LONGITUDE.key, post.longitude)
@@ -83,6 +81,12 @@ object PostDocument {
         put(Field.TIMESTAMP.key, FieldValue.serverTimestamp())
         if (post.authorUid.isNotEmpty()) put(Field.AUTHOR_UID.key, post.authorUid)
         post.confidence?.let { put(Field.CONFIDENCE.key, it) }
+        if (post.iconicTaxonName.isNotEmpty()) {
+            put(Field.ICONIC_TAXON_NAME.key, post.iconicTaxonName)
+        }
+        if (post.voteGroups.isNotEmpty()) {
+            put(Field.VOTE_GROUPS.key, post.voteGroups)
+        }
         put(Field.VOTE_COUNTS.key, post.voteCounts)
         put(Field.VOTE_ROUND.key, post.voteRound)
     }
@@ -92,26 +96,22 @@ object PostDocument {
      * if a required field is missing or has the wrong type.
      *
      * The text fields that may be empty ([Field.AUTHOR_UID] among them) and the counts default
-     * when missing, so a post added by hand in the Firebase console only needs [Field.USERNAME],
-     * [Field.LATITUDE], [Field.LONGITUDE], [Field.IMAGE_URI] and [Field.TIMESTAMP]. A confidence
-     * outside 1 to 5 is dropped, and so are vote counts that aren't positive whole numbers.
+     * when missing, so a post added by hand in the Firebase console only needs [Field.LATITUDE],
+     * [Field.LONGITUDE], [Field.IMAGE_URI] and [Field.TIMESTAMP]. A confidence
+     * outside 1 to 5 is dropped, and so is one on a post that names no animal, since it's about
+     * the animal named; vote counts that aren't positive whole numbers are dropped too.
      */
     fun toPost(id: String, fields: Array<Any?>): Post? {
-        val username = fields[Field.USERNAME.ordinal] as? String ?: return null
         // Firestore returns a whole number typed in the console as a Long.
         val latitude = (fields[Field.LATITUDE.ordinal] as? Number)?.toDouble() ?: return null
         val longitude = (fields[Field.LONGITUDE.ordinal] as? Number)?.toDouble() ?: return null
         val imageUri = fields[Field.IMAGE_URI.ordinal] as? String ?: return null
         val timestamp = fields[Field.TIMESTAMP.ordinal] as? Timestamp ?: return null
+        val animalType = textIn(fields, Field.ANIMAL_TYPE)
 
         return Post(
             id = id,
             authorUid = textIn(fields, Field.AUTHOR_UID),
-            username = username,
-            avatar = Avatar(
-                initials = fields[Field.AVATAR_INITIALS.ordinal] as? String ?:
-                    username.take(1).uppercase()
-            ),
             locationName = textIn(fields, Field.LOCATION_NAME),
             latitude = latitude,
             longitude = longitude,
@@ -122,12 +122,23 @@ object PostDocument {
             isLiked = false,
             isBookmarked = false,
             timestamp = timestamp.toInstant(),
-            animalType = textIn(fields, Field.ANIMAL_TYPE),
-            confidence = (fields[Field.CONFIDENCE.ordinal] as? Number)?.toInt()
-                ?.takeIf { it in Post.MIN_CONFIDENCE..Post.MAX_CONFIDENCE },
+            animalType = animalType,
+            confidence = confidenceIn(fields, animalType),
+            iconicTaxonName = textIn(fields, Field.ICONIC_TAXON_NAME),
             voteCounts = voteCountsOf(fields[Field.VOTE_COUNTS.ordinal]),
+            voteGroups = voteGroupsOf(fields[Field.VOTE_GROUPS.ordinal]),
             voteRound = countIn(fields, Field.VOTE_ROUND)
         )
+    }
+
+    // The confidence in [fields], unless it's outside 1 to 5 or the post names no animal, which it
+    // would be about: [animalType].
+    private fun confidenceIn(fields: Array<Any?>, animalType: String): Int? {
+        if (animalType.isBlank()) {
+            return null
+        }
+        return (fields[Field.CONFIDENCE.ordinal] as? Number)?.toInt()
+            ?.takeIf { it in Post.MIN_CONFIDENCE..Post.MAX_CONFIDENCE }
     }
 
     /**
@@ -150,6 +161,22 @@ object PostDocument {
     }
 
     /**
+     * Returns the vote groups stored as [value], the [Field.VOTE_GROUPS] of a document: each
+     * animal's group, leaving out those that aren't text. None when [value] is missing or not
+     * a map.
+     */
+    fun voteGroupsOf(value: Any?): Map<String, String> {
+        val stored = (value as? Map<*, *>)?.takeIf { it.isNotEmpty() } ?: return emptyMap()
+        val voteGroups = HashMap<String, String>(stored.size)
+        for ((animal, group) in stored) {
+            if (animal is String && group is String) {
+                voteGroups[animal] = group
+            }
+        }
+        return voteGroups
+    }
+
+    /**
      * Returns the votes on the post stored with [fields], indexed by [Field.ordinal]: the animal it
      * names, its voting round and its vote counts, which default as in [toPost].
      */
@@ -160,15 +187,19 @@ object PostDocument {
     )
 
     /**
-     * Returns the changes to a post's fields that reclassify it as [animal]: the animal it names,
-     * then no votes and no confidence, which were about the animal it named before, and the next
-     * voting round, which Firestore counts up from the one it holds.
+     * Returns the changes to a post's fields that reclassify it as [animal]: the animal it names
+     * and its iNaturalist group, which is removed when [animal] has none so that the old animal's
+     * group doesn't stay, then no votes, no vote groups and no confidence, which were about the
+     * animal it named before, and the next voting round, which Firestore counts up from the one
+     * it holds.
      */
-    fun reclassifiedFields(animal: String): Map<String, Any> = mapOf(
-        Field.ANIMAL_TYPE.key to animal,
+    fun reclassifiedFields(animal: AnimalSuggestion): Map<String, Any> = mapOf(
+        Field.ANIMAL_TYPE.key to animal.name,
+        Field.ICONIC_TAXON_NAME.key to animal.iconicTaxonName.ifEmpty { FieldValue.delete() },
         Field.VOTE_COUNTS.key to emptyMap<String, Int>(),
         Field.VOTE_ROUND.key to FieldValue.increment(1),
-        Field.CONFIDENCE.key to FieldValue.delete()
+        Field.CONFIDENCE.key to FieldValue.delete(),
+        Field.VOTE_GROUPS.key to emptyMap<String, String>()
     )
 
     private fun textIn(fields: Array<Any?>, field: Field): String =

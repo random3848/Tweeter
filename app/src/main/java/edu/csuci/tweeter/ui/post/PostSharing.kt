@@ -1,6 +1,5 @@
 package edu.csuci.tweeter.ui.post
 
-import edu.csuci.tweeter.data.UserProfile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.NonCancellable
@@ -22,7 +21,7 @@ internal interface PostPhoto {
 }
 
 /**
- * Shares a post: uploads its [photo] while looking up its author, then adds the post once both
+ * Shares a post: uploads its [photo] while looking up its author's ID, then adds the post once both
  * are done. Returns the uploaded photo's URL.
  *
  * A step's failure cancels the other and is rethrown with its type unchanged, so callers can tell
@@ -33,35 +32,36 @@ internal interface PostPhoto {
  * was cancelled before [addPost] ran, the photo is deleted again. Cancelling while [addPost] runs
  * keeps the photo, since the post may be added all the same.
  *
- * @param findAuthor Returns the profile the post is by, or null when nobody is logged in.
- * @param addPost Adds the post with the uploaded photo's URL and its author.
+ * @param findAuthorUid Returns the ID of the user the post is by, or null when nobody is logged
+ *     in.
+ * @param addPost Adds the post with the uploaded photo's URL and its author's ID.
  */
 internal suspend fun sharePost(
     photo: PostPhoto,
-    findAuthor: suspend () -> UserProfile?,
-    addPost: suspend (photoUrl: String, author: UserProfile) -> Unit
+    findAuthorUid: suspend () -> String?,
+    addPost: suspend (photoUrl: String, authorUid: String) -> Unit
 ): String {
-    val (photoUrl, author) = uploadWhileFindingAuthor(photo, findAuthor)
-    addPostOrDeletePhoto(photo, photoUrl) { addPost(photoUrl, author) }
+    val (photoUrl, authorUid) = uploadWhileFindingAuthor(photo, findAuthorUid)
+    addPostOrDeletePhoto(photo, photoUrl) { addPost(photoUrl, authorUid) }
     return photoUrl
 }
 
-// Returns the uploaded photo's URL and the author, found at the same time.
+// Returns the uploaded photo's URL and the author's ID, found at the same time.
 private suspend fun uploadWhileFindingAuthor(
     photo: PostPhoto,
-    findAuthor: suspend () -> UserProfile?
-): Pair<String, UserProfile> = coroutineScope {
-    photo.awaitWithAuthorOrDelete(async { photo.upload() }, findAuthor)
+    findAuthorUid: suspend () -> String?
+): Pair<String, String> = coroutineScope {
+    photo.awaitWithAuthorOrDelete(async { photo.upload() }, findAuthorUid)
 }
 
-// Returns the URL [upload] uploads to and the author. If either step fails, or this is
+// Returns the URL [upload] uploads to and the author's ID. If either step fails, or this is
 // cancelled, the upload is stopped, and its photo deleted if it was uploaded all the same.
 private suspend fun PostPhoto.awaitWithAuthorOrDelete(
     upload: Deferred<String>,
-    findAuthor: suspend () -> UserProfile?
-): Pair<String, UserProfile> {
+    findAuthorUid: suspend () -> String?
+): Pair<String, String> {
     try {
-        return upload.awaitWithAuthor(findAuthor)
+        return upload.awaitWithAuthor(findAuthorUid)
     } catch (error: Throwable) {
         withContext(NonCancellable) { deleteUpload(upload) }
         throw error
@@ -69,10 +69,10 @@ private suspend fun PostPhoto.awaitWithAuthorOrDelete(
 }
 
 private suspend fun Deferred<String>.awaitWithAuthor(
-    findAuthor: suspend () -> UserProfile?
-): Pair<String, UserProfile> {
-    val author = findAuthor() ?: throw NobodyLoggedInException()
-    return await() to author
+    findAuthorUid: suspend () -> String?
+): Pair<String, String> {
+    val authorUid = findAuthorUid() ?: throw NobodyLoggedInException()
+    return await() to authorUid
 }
 
 // Stops [upload] and deletes its photo if it finished uploading anyway.

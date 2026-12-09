@@ -53,11 +53,15 @@
     <string name="animal_vote_agree">Agree</string>
     <string name="animal_vote_disagree">Disagree</string>
     <string name="animal_vote_reclassify">Change the animal</string>
+    <string name="animal_vote_name">Name the animal</string>
     <string name="animal_vote_open_posts">See this animal\'s posts</string>
     <string name="animal_vote_open_votes">See the votes</string>
+    <string name="animal_vote_unknown">What animal is this?</string>
+    <string name="animal_vote_suggest">Suggest an animal</string>
     <string name="animal_vote_dialog_title">What animal do you think it is?</string>
     <string name="animal_vote_dialog_search">Search animals</string>
     <string name="animal_vote_dialog_reclassify_note">Picking another animal clears your post\'s votes and your confidence rating.</string>
+    <string name="animal_vote_dialog_name_note">Naming the animal clears the animals others suggested for your post.</string>
     <string name="animal_vote_dialog_cancel">Cancel</string>
 
     <string name="voting_title">Votes</string>
@@ -65,6 +69,7 @@
     <string name="voting_poster_choice">The poster\'s choice</string>
     <string name="voting_open_animal">See its posts</string>
     <string name="voting_vote_for">Vote for %1$s</string>
+    <string name="voting_no_suggestions">Nobody has suggested an animal yet.</string>
     <plurals name="voting_vote_count">
         <item quantity="one">%d vote</item>
         <item quantity="other">%d votes</item>
@@ -84,6 +89,29 @@
     <string name="feed_order_newest">Newest</string>
     <string name="feed_order_top">Top</string>
     <string name="feed_following">Following</string>
+    <string name="category_birds">Birds</string>
+    <string name="category_mammals">Mammals</string>
+    <string name="category_reptiles">Reptiles</string>
+    <string name="category_amphibians">Amphibians</string>
+    <string name="category_fish">Fish</string>
+    <string name="category_insects">Insects</string>
+    <string name="category_arachnids">Arachnids</string>
+    <string name="category_mollusks">Mollusks</string>
+    <string name="category_other_animals">Other animals</string>
+    <string name="filter_location_unavailable">Turn on location to filter by distance.</string>
+    <string name="feed_filter">Filter</string>
+    <string name="feed_filter_count">Filter · %d</string>
+    <string name="filter_sheet_title">Filter posts</string>
+    <string name="filter_category_title">Category</string>
+    <string name="filter_location_title">Location</string>
+    <string name="filter_location_anywhere">Anywhere</string>
+    <string name="filter_location_1_mi">1 mi</string>
+    <string name="filter_location_5_mi">5 mi</string>
+    <string name="filter_location_25_mi">25 mi</string>
+    <string name="filter_clear_all">Clear all</string>
+    <string name="filter_apply">Apply</string>
+    <string name="feed_filtered_empty_message">No posts match the selected filters.</string>
+    <string name="feed_clear_filters">Clear filters</string>
     <string name="feed_following_empty">No posts from people you follow yet.</string>
     <string name="feed_following_unknown">Could not load who you follow.</string>
     <string name="feed_following_retry">Retry</string>
@@ -161,8 +189,10 @@
     <string name="post_location_from_device">Location from your device: %1$.5f, %2$.5f</string>
     <string name="post_location_picked">Location you picked: %1$.5f, %2$.5f</string>
     <string name="post_animal_label">Animal</string>
-    <string name="post_animal_hint">Search for the animal, or leave this empty if you\'re not sure.</string>
+    <string name="post_animal_hint">Search for the animal, or ask others if you\'re not sure.</string>
     <string name="post_animal_not_chosen">Choose an animal from the list, or clear this field.</string>
+    <string name="post_animal_unknown">I don\'t know what it is</string>
+    <string name="post_animal_unknown_hint">Your post will ask others what animal this is.</string>
     <string name="post_animal_search_failed">Couldn\'t reach iNaturalist to find animals. Check your connection and keep typing to try again.</string>
 
     <string name="location_picker_use_my_location">Use my location</string>
@@ -279,6 +309,7 @@
     <string name="settings_requests_failed">Could not load follow requests.</string>
     <string name="settings_accept">Accept</string>
     <string name="settings_decline">Decline</string>
+    <string name="settings_request_action_failed">Could not update the follow request. Please try again.</string>
 
     <string name="profile_requested">Requested</string>
     <string name="profile_request_follow">Request to follow</string>

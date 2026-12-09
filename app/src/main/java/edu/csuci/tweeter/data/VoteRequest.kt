@@ -7,8 +7,15 @@ package edu.csuci.tweeter.data
  * @property postId The post voted on.
  * @property round The post's [Post.voteRound] the screen showed, which the vote is cast in.
  * @property animal The animal to vote for, or null to take the vote back.
+ * @property iconicTaxonName The iNaturalist group of [animal]; empty when unknown. The post keeps
+ *     it only if it has no group for [animal] yet ([voteGroupsAfter]).
  */
-data class VoteRequest(val postId: String, val round: Int, val animal: String?)
+data class VoteRequest(
+    val postId: String,
+    val round: Int,
+    val animal: String?,
+    val iconicTaxonName: String = ""
+)
 
 /**
  * Returns the change that makes the user's vote name [VoteRequest.animal], from their [savedVote]
@@ -28,5 +35,9 @@ fun VoteRequest.changeFrom(savedVote: AnimalVote?, postRound: Int): VoteChange? 
     }
 
     val previousAnimal = savedVote?.takeIf { vote -> vote.round == round }?.animal
-    return if (previousAnimal == animal) null else VoteChange(postId, round, previousAnimal, animal)
+    return if (previousAnimal == animal) {
+        null
+    } else {
+        VoteChange(postId, round, previousAnimal, animal, iconicTaxonName)
+    }
 }

@@ -1,5 +1,6 @@
 package edu.csuci.tweeter.ui.voting
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,9 +20,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,16 +41,24 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import edu.csuci.tweeter.R
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.ui.CenteredMessage
 import edu.csuci.tweeter.ui.feed.PhotoCard
 import edu.csuci.tweeter.ui.navigation.BackTopBar
 
 /**
- * The voting page of one post, opened by the post's animal name while votes disagree: the post's
- * photo, then a row for each animal voted for, with how many voted for it and a bar of its share
- * of the votes. The poster's animal comes first, marked with the poster's initials. An animal's
- * name opens its page, and the arrow beside it, for users other than the poster, votes for it, or
- * takes the vote back when it's theirs already; guests' arrows open Log in.
+ * The voting page of one post, opened by the post's animal name while votes disagree or the post
+ * shows no animal: the post's photo, then a row for each animal voted for, with how many voted for
+ * it and a bar of its share of the votes. The poster's animal comes first, marked with the
+ * poster's initials. An animal's name opens its page, and the arrow beside it, for users other
+ * than the poster, votes for it, or takes the vote back when it's theirs already; guests' arrows
+ * open Log in.
+ *
+ * While the post shows no animal, because its poster didn't know what it is and no animal has a
+ * majority yet, the page asks "What animal is this?" above the rows, says so when nobody has
+ * suggested one, and has a button under the list: the poster's names the animal, which clears the
+ * suggestions, and other users' suggest one by voting for it; a guest's opens Log in. The button,
+ * and the dialog it opens, go away once the post shows an animal or is deleted.
  *
  * @param postId The post whose votes it shows.
  * @param onBack Returns to the screen it was opened from.
@@ -85,11 +98,35 @@ fun VotingScreen(
                 PostVotesList(
                     uiState = uiState,
                     onOpenAnimal = onOpenAnimal,
-                    onVote = uiState.voter.pick<((String) -> Unit)?>(
-                        forGuest = { _ -> onLogIn() },
-                        // The poster gets no arrows.
-                        forPoster = null,
-                        forUser = viewModel::toggleVote
+                    controls = uiState.voter.pick(
+                        forGuest = VotingControls(
+                            onVote = { onLogIn() },
+                            identifyButton = {
+                                IdentifyButton(R.string.animal_vote_suggest, onClick = onLogIn)
+                            }
+                        ),
+                        forPoster = VotingControls(
+                            onVote = null,
+                            identifyButton = {
+                                PickAnimalButton(
+                                    label = R.string.animal_vote_name,
+                                    posterNote = R.string.animal_vote_dialog_name_note,
+                                    onPick = viewModel::nameAnimal
+                                )
+                            }
+                        ),
+                        forUser = VotingControls(
+                            onVote = viewModel::toggleVote,
+                            identifyButton = {
+                                PickAnimalButton(
+                                    label = R.string.animal_vote_suggest,
+                                    posterNote = null,
+                                    onPick = { suggestion ->
+                                        viewModel.suggestAnimal(suggestion)
+                                    }
+                                )
+                            }
+                        )
                     ),
                     modifier = bodyModifier
                 )
@@ -98,27 +135,114 @@ fun VotingScreen(
     }
 }
 
-// The post's photo, then its shares.
+/**
+ * The user's controls on the page.
+ *
+ * @property onVote A share's arrow, given its animal; null for the poster, who can't vote, so
+ *     their shares have no arrows.
+ * @property identifyButton The button under the list while the post shows no animal.
+ */
+private class VotingControls(
+    val onVote: ((String) -> Unit)?,
+    val identifyButton: @Composable () -> Unit
+)
+
+// The post's photo, then its shares, and while it shows no animal, the question above them and
+// what to say when there are none, with the button that names or suggests one under the list.
 @Composable
 private fun PostVotesList(
     uiState: VotingUiState,
     onOpenAnimal: (String) -> Unit,
-    onVote: ((String) -> Unit)?,
+    controls: VotingControls,
     modifier: Modifier = Modifier
 ) {
-    LazyColumn(modifier = modifier, contentPadding = PaddingValues(bottom = 16.dp)) {
-        item {
-            PhotoCard(imageUri = uiState.imageUri)
+    Column(modifier = modifier) {
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = 16.dp)
+        ) {
+            item {
+                PhotoCard(imageUri = uiState.imageUri)
+            }
+            if (uiState.isAnimalUnknown) {
+                item {
+                    UnknownAnimalQuestion()
+                }
+            }
+            items(uiState.shares, key = { share -> share.animal }) { share ->
+                AnimalShareRow(
+                    share = share,
+                    posterInitials = uiState.posterInitials,
+                    isVotedFor = uiState.ballot?.userVote == share.animal,
+                    onOpenAnimal = onOpenAnimal,
+                    onVote = controls.onVote
+                )
+            }
+            if (uiState.shares.isEmpty()) {
+                item {
+                    NoSuggestionsMessage()
+                }
+            }
         }
-        items(uiState.shares, key = { share -> share.animal }) { share ->
-            AnimalShareRow(
-                share = share,
-                posterInitials = uiState.posterInitials,
-                isVotedFor = uiState.ballot?.userVote == share.animal,
-                onOpenAnimal = onOpenAnimal,
-                onVote = onVote
-            )
+        // Outside the list, whose items keep their saved state after they go, so that a dialog
+        // the button opened closes for good once the post shows an animal.
+        if (uiState.isAnimalUnknown) {
+            controls.identifyButton()
         }
+    }
+}
+
+@Composable
+private fun UnknownAnimalQuestion() {
+    Text(
+        text = stringResource(R.string.animal_vote_unknown),
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(start = 12.dp, top = 16.dp, end = 12.dp, bottom = 4.dp)
+    )
+}
+
+// What the page says while no animal has a vote, as on a post whose poster named none before
+// anyone suggests one.
+@Composable
+private fun NoSuggestionsMessage() {
+    Text(
+        text = stringResource(R.string.voting_no_suggestions),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+    )
+}
+
+// The button under the list of a post that shows no animal, and the dialog it opens to pick one;
+// [posterNote] tells the poster what naming it does.
+@Composable
+private fun PickAnimalButton(
+    @StringRes label: Int,
+    @StringRes posterNote: Int?,
+    onPick: (AnimalSuggestion) -> Unit
+) {
+    var isPickingAnimal by rememberSaveable { mutableStateOf(false) }
+    IdentifyButton(label = label, onClick = { isPickingAnimal = true })
+    if (isPickingAnimal) {
+        AnimalVoteDialog(
+            posterNote = posterNote,
+            onPick = { suggestion ->
+                isPickingAnimal = false
+                onPick(suggestion)
+            },
+            onDismiss = { isPickingAnimal = false }
+        )
+    }
+}
+
+@Composable
+private fun IdentifyButton(@StringRes label: Int, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        Text(stringResource(label))
     }
 }
 

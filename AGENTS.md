@@ -27,10 +27,16 @@ Layout:
   Screens read posts as one `PostTable`, a
   structure of arrays with one array per `Post` field that a screen shows, and keep rows of it
   (`Int` indices) rather than `Post` objects; something that can outlive its table, such as a map
-  pin, keeps the post's ID instead. `PostDocument` and `ProfileDocument` map the models to
-  Firestore fields, and a field added to `PostDocument` also goes into the `hasOnly` list in
-  `firestore.rules`, and into a `PostTable` column once a screen shows it. `FakePostRepository` is
-  an in-memory `PostRepository` for tests and for working offline.
+  pin, keeps the post's ID instead. Posts and comments store only their author's ID
+  (`authorUid`), never a copy of the author's name or photo, so a user who renames themselves
+  shows the new name on everything they shared: the app's `PostRepository` is a
+  `ProfileJoiningPostRepository` around the Firestore one, which fills in each post's author name,
+  initials and photo (`PostTable.withAuthors`) from every profile, once each time the posts or a
+  profile changes, and comments name their authors from the profiles the same way.
+  `PostDocument` and `ProfileDocument` map the models to Firestore fields, and a field added to
+  `PostDocument` also goes into the `hasOnly` list in `firestore.rules`, and into a `PostTable`
+  column once a screen shows it. `FakePostRepository` is an in-memory `PostRepository` for tests
+  and for working offline.
 - `app/src/main/java/edu/csuci/tweeter/location/`: finding where a photo was taken
   (`PhotoLocator`, from its EXIF tags or the device) and removing its location tags before upload
   (`LocationTagRemover`). `DeviceLocationProvider` (one in `AppContainer`) saves each fix it gets

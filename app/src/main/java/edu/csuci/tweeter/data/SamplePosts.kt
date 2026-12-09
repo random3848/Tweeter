@@ -16,8 +16,6 @@ val SAMPLE_POSTS: List<Post> = listOf(
     Post(
         id = "sample-1",
         authorUid = "",
-        username = "maya.k",
-        avatar = Avatar(initials = "MK"),
         locationName = "Library, oak tree",
         latitude = 34.16294,
         longitude = -119.04431,
@@ -32,8 +30,6 @@ val SAMPLE_POSTS: List<Post> = listOf(
     Post(
         id = "sample-2",
         authorUid = "",
-        username = "jordan.r",
-        avatar = Avatar(initials = "JR"),
         locationName = "Santa Rosa Island",
         latitude = 33.96000,
         longitude = -120.08000,
@@ -48,8 +44,6 @@ val SAMPLE_POSTS: List<Post> = listOf(
     Post(
         id = "sample-3",
         authorUid = "",
-        username = "sam.t",
-        avatar = Avatar(initials = "ST"),
         locationName = "Calleguas Creek",
         latitude = 34.17500,
         longitude = -119.06000,

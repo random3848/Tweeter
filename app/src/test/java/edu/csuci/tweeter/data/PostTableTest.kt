@@ -13,11 +13,17 @@ private const val UNKNOWN_ID = "no-such-post"
 private const val MAYA = "maya"
 private const val JORDAN = "jordan"
 private const val SAM = "sam"
+private const val MAYAS_NAME = "Maya Kim"
+private const val MAYAS_INITIALS = "MK"
+private const val MAYAS_PHOTO_URL = "https://example.com/maya.jpg"
+private const val DEFAULT_INITIALS = "G"
 
 private const val MOST_CONFIDENT = 5
 private const val LIKE_COUNT = 12
 private const val RACCOON = "Raccoon"
 private const val POSSUM = "Possum"
+private const val BROWN_PELICAN = "Brown pelican"
+private const val HARBOR_SEAL = "Harbor seal"
 private const val VOTE_ROUND = 2
 
 class PostTableTest {
@@ -65,6 +71,75 @@ class PostTableTest {
         val table = PostTable.of(listOf(SAMPLE_POSTS.first().copy(likeCount = LIKE_COUNT)))
 
         assertEquals(LIKE_COUNT, table.likeCount(0))
+    }
+
+    @Test
+    fun category_postSavedAsAves_returnsBirds() {
+        val table = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "Aves")))
+
+        assertEquals(PostCategory.BIRDS, table.category(0))
+    }
+
+    @Test
+    fun category_postWithoutGroup_returnsAnimals() {
+        val table = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "")))
+
+        assertEquals(PostCategory.OTHER_ANIMALS, table.category(0))
+    }
+
+    @Test
+    fun category_votesSwitchedToAnimalWithGroup_isThatGroup() {
+        val post = SAMPLE_POSTS[0].copy(
+            animalType = BROWN_PELICAN,
+            iconicTaxonName = "Aves",
+            voteCounts = mapOf(HARBOR_SEAL to 2),
+            voteGroups = mapOf(HARBOR_SEAL to "Mammalia")
+        )
+
+        val table = PostTable.of(listOf(post))
+
+        assertEquals(PostCategory.MAMMALS, table.category(0))
+    }
+
+    @Test
+    fun category_posterAnimalStillShown_isPostersGroup() {
+        val post = SAMPLE_POSTS[0].copy(
+            animalType = BROWN_PELICAN,
+            iconicTaxonName = "Aves",
+            voteCounts = mapOf(HARBOR_SEAL to 1),
+            voteGroups = mapOf(HARBOR_SEAL to "Mammalia")
+        )
+
+        val table = PostTable.of(listOf(post))
+
+        assertEquals(PostCategory.BIRDS, table.category(0))
+    }
+
+    @Test
+    fun category_votesSwitchedToAnimalWithoutGroup_isAnimals() {
+        val post = SAMPLE_POSTS[0].copy(
+            animalType = BROWN_PELICAN,
+            iconicTaxonName = "Aves",
+            voteCounts = mapOf(HARBOR_SEAL to 2)
+        )
+
+        val table = PostTable.of(listOf(post))
+
+        assertEquals(PostCategory.OTHER_ANIMALS, table.category(0))
+    }
+
+    @Test
+    fun category_postWithoutAnimalGetsMajority_isMajoritysGroup() {
+        val post = SAMPLE_POSTS[0].copy(
+            animalType = "",
+            iconicTaxonName = "",
+            voteCounts = mapOf(HARBOR_SEAL to 2),
+            voteGroups = mapOf(HARBOR_SEAL to "Mammalia")
+        )
+
+        val table = PostTable.of(listOf(post))
+
+        assertEquals(PostCategory.MAMMALS, table.category(0))
     }
 
     @Test
@@ -326,6 +401,76 @@ class PostTableTest {
         assertTrue(full.holdsSamePosts(builderWithRoomAfter(SAMPLE_POSTS[0]).build()))
     }
 
+    @Test
+    fun holdsSamePosts_differentGroup_returnsFalse() {
+        val birdTable = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "Aves")))
+        val mammalTable = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "Mammalia")))
+
+        assertFalse(birdTable.holdsSamePosts(mammalTable))
+    }
+
+    @Test
+    fun withAuthors_authorHasProfile_showsTheirCurrentNameInitialsAndPhoto() {
+        val table = tableOfPostBy(MAYA).withAuthors(listOf(mayasProfile()))
+
+        assertEquals(
+            listOf(MAYAS_NAME, MAYAS_INITIALS, MAYAS_PHOTO_URL),
+            listOf(table.authorName(0), table.authorInitials(0), table.authorPhotoUrl(0))
+        )
+    }
+
+    @Test
+    fun withAuthors_authorWithoutProfile_showsDefaultNameWithoutPhoto() {
+        val table = tableOfPostBy(MAYA).withAuthors(emptyList())
+
+        assertEquals(
+            listOf(UserProfile.DEFAULT_DISPLAY_NAME, DEFAULT_INITIALS, ""),
+            listOf(table.authorName(0), table.authorInitials(0), table.authorPhotoUrl(0))
+        )
+    }
+
+    @Test
+    fun withAuthors_keepsThePosts() {
+        val table = PostTable.of(posts)
+
+        val withAuthors = table.withAuthors(listOf(mayasProfile()))
+
+        assertEquals(
+            posts.indices.map { table.postAt(it) },
+            posts.indices.map { withAuthors.postAt(it) }
+        )
+    }
+
+    @Test
+    fun holdsSamePosts_authorRenamed_false() {
+        val table = tableOfPostBy(MAYA)
+        val before = table.withAuthors(listOf(mayasProfile()))
+
+        val renamed = table.withAuthors(listOf(mayasProfile().copy(displayName = "Maya Lee")))
+
+        assertFalse(before.holdsSamePosts(renamed))
+    }
+
+    @Test
+    fun holdsSamePosts_authorChangedPhoto_false() {
+        val table = tableOfPostBy(MAYA)
+        val before = table.withAuthors(listOf(mayasProfile()))
+
+        val newPhoto = table.withAuthors(listOf(mayasProfile().copy(photoUrl = "")))
+
+        assertFalse(before.holdsSamePosts(newPhoto))
+    }
+
+    @Test
+    fun holdsSamePosts_otherUsersProfileChanged_true() {
+        val table = tableOfPostBy(MAYA)
+        val jordan = UserProfile.createDefault(JORDAN)
+
+        val withJordan = table.withAuthors(listOf(mayasProfile(), jordan))
+
+        assertTrue(table.withAuthors(listOf(mayasProfile())).holdsSamePosts(withJordan))
+    }
+
     @Test(expected = IllegalStateException::class)
     fun add_pastCapacity_throws() {
         val builder = PostTable.Builder(capacity = 1)
@@ -366,6 +511,17 @@ class PostTableTest {
         )
     )
 
+    // A table of one post, shared by user [authorUid].
+    private fun tableOfPostBy(authorUid: String): PostTable =
+        PostTable.of(listOf(SAMPLE_POSTS[0].copy(authorUid = authorUid)))
+
+    private fun mayasProfile(): UserProfile = UserProfile(
+        uid = MAYA,
+        displayName = MAYAS_NAME,
+        bio = "",
+        photoUrl = MAYAS_PHOTO_URL
+    )
+
     // A builder holding [post], with room for one more.
     private fun builderWithRoomAfter(post: Post): PostTable.Builder {
         val builder = PostTable.Builder(capacity = 2)
@@ -378,8 +534,6 @@ class PostTableTest {
     private fun PostTable.postAt(row: Int): Post = Post(
         id = id(row),
         authorUid = "",
-        username = username(row),
-        avatar = Avatar(initials = avatarInitials(row)),
         locationName = locationName(row),
         latitude = latitude(row),
         longitude = longitude(row),

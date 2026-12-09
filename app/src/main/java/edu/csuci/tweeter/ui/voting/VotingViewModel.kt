@@ -8,12 +8,14 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import edu.csuci.tweeter.TweeterApplication
 import edu.csuci.tweeter.data.AccountRepository
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.data.AnimalVote
 import edu.csuci.tweeter.data.PostBallot
 import edu.csuci.tweeter.data.PostRepository
 import edu.csuci.tweeter.data.PostTable
 import edu.csuci.tweeter.data.VoteTally
 import edu.csuci.tweeter.data.countedVoteOn
+import edu.csuci.tweeter.data.shownAnimalOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -34,7 +36,10 @@ import kotlinx.coroutines.launch
  *     show.
  * @property imageUri The post's photo.
  * @property posterInitials The initials of the poster's avatar, which mark the poster's animal.
- * @property shares Every animal voted for on the post, the poster's first.
+ * @property shares Every animal voted for on the post, the poster's first, unless the poster named
+ *     none.
+ * @property isAnimalUnknown Whether the post shows no animal: its poster didn't know what it is,
+ *     and no animal has a majority of the votes yet.
  * @property ballot The user's vote on the post, which a change to it is worked out from; null
  *     while the post is read, or once it's gone.
  * @property voter Who the user is to the post: guests and the poster can't vote.
@@ -45,6 +50,7 @@ data class VotingUiState(
     val imageUri: String = "",
     val posterInitials: String = "",
     val shares: List<AnimalShare> = emptyList(),
+    val isAnimalUnknown: Boolean = false,
     val ballot: PostBallot? = null,
     val voter: Voter = Voter.GUEST
 )
@@ -64,8 +70,8 @@ private data class VotedPost(
  *
  * @param postId The post whose votes these are.
  * @param postRepository Where the post comes from.
- * @param postVoter The post's votes and the user's votes, and saves the votes [toggleVote]
- *     changes.
+ * @param postVoter The post's votes and the user's votes, and saves the votes [toggleVote] and
+ *     [suggestAnimal] change.
  * @param accountRepository Who is logged in: guests and the poster can't vote.
  * @param statesDispatcher Where the post is found among the posts and its votes are put in
  *     order: off the main thread, since finding it is a pass over every post.
@@ -110,11 +116,28 @@ class VotingViewModel(
         viewModelScope.launch { postVoter.toggleVote(ballot, animal) }
     }
 
+    /**
+     * Votes for [animal], one the user suggests the post shows, instead of the user's current
+     * vote, which it keeps if it already names [animal] ([PostVoter.voteFor]).
+     */
+    fun suggestAnimal(animal: AnimalSuggestion) {
+        val ballot = uiState.value.ballot ?: return
+        viewModelScope.launch { postVoter.voteFor(ballot, animal) }
+    }
+
+    /**
+     * Has the user's post, which shows no animal, name [animal], which clears the animals others
+     * suggested ([PostVoter.reclassify]).
+     */
+    fun nameAnimal(animal: AnimalSuggestion) {
+        viewModelScope.launch { postVoter.reclassify(postId, animal) }
+    }
+
     private fun votedPostIn(posts: PostTable): VotedPost? {
         val row = posts.rowOf(postId) ?: return null
         return VotedPost(
             imageUri = posts.imageUri(row),
-            posterInitials = posts.avatarInitials(row),
+            posterInitials = posts.authorInitials(row),
             authorUid = posts.authorUid(row)
         )
     }
@@ -129,6 +152,7 @@ class VotingViewModel(
         imageUri = post.imageUri,
         posterInitials = post.posterInitials,
         shares = animalSharesOf(tally.posterAnimal, tally.voteCounts),
+        isAnimalUnknown = shownAnimalOf(tally.posterAnimal, tally.voteCounts).isBlank(),
         ballot = PostBallot(postId, tally.round, userVotes.countedVoteOn(postId, tally.round)),
         voter = Voter.of(loggedInUid, post.authorUid)
     )

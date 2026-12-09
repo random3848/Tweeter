@@ -2,6 +2,7 @@
 
 package edu.csuci.tweeter.ui.voting
 
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.data.AnimalVote
 import edu.csuci.tweeter.data.FakeVoteRepository
 import edu.csuci.tweeter.data.PostBallot
@@ -21,9 +22,12 @@ private const val POST_ID = "post"
 private const val OTHER_POST_ID = "other post"
 private const val ROUND = 1
 private const val POSSUM = "Possum"
+private const val MAMMALIA = "Mammalia"
 private const val RACCOON = "Raccoon"
 
 class PostVoterTest {
+    private val possum = AnimalSuggestion(POSSUM, MAMMALIA)
+
     @Test
     fun toggleVote_noVote_votesForAnimal() = runTest {
         val votes = FakeVoteRepository()
@@ -58,6 +62,34 @@ class PostVoterTest {
         PostVoter(votes).toggleVote(ballotOf(POST_ID, userVote = null), POSSUM)
 
         assertEquals(mapOf(POSSUM to 1), votes.getVoteTally(POST_ID).first()?.voteCounts)
+    }
+
+    @Test
+    fun voteFor_animalAlreadyVotedFor_keepsVote() = runTest {
+        val votes = votesWithUsersVoteFor(POSSUM)
+
+        PostVoter(votes).voteFor(ballotOf(POST_ID, userVote = POSSUM), possum)
+
+        assertEquals(mapOf(POST_ID to AnimalVote(POSSUM, ROUND)), votes.getVotes().first())
+    }
+
+    @Test
+    fun voteFor_otherAnimal_movesVoteToIt() = runTest {
+        val votes = votesWithUsersVoteFor(RACCOON)
+
+        PostVoter(votes).voteFor(ballotOf(POST_ID, userVote = RACCOON), possum)
+
+        assertEquals(mapOf(POST_ID to AnimalVote(POSSUM, ROUND)), votes.getVotes().first())
+    }
+
+    @Test
+    fun voteFor_animalWithGroup_sendsItsGroup() = runTest {
+        val votes = FakeVoteRepository()
+        val ballot = PostBallot(POST_ID, ROUND, userVote = null)
+
+        PostVoter(votes).voteFor(ballot, possum)
+
+        assertEquals(mapOf(POST_ID to MAMMALIA), votes.votedGroups.value)
     }
 
     @Test
@@ -118,16 +150,16 @@ class PostVoterTest {
     fun reclassify_savesIt() = runTest {
         val votes = FakeVoteRepository()
 
-        PostVoter(votes).reclassify(POST_ID, POSSUM)
+        PostVoter(votes).reclassify(POST_ID, possum)
 
-        assertEquals(mapOf(POST_ID to POSSUM), votes.reclassifiedAnimals.value)
+        assertEquals(mapOf(POST_ID to possum), votes.reclassifiedAnimals.value)
     }
 
     @Test
     fun reclassify_notSaved_doesNotThrow() = runTest {
         val votes = UnsavableVoteRepository()
 
-        PostVoter(votes).reclassify(POST_ID, POSSUM)
+        PostVoter(votes).reclassify(POST_ID, possum)
 
         assertEquals(1, votes.attemptCount)
     }
@@ -139,7 +171,7 @@ class PostVoterTest {
         startVote(voter, POST_ID)
 
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            voter.reclassify(POST_ID, POSSUM)
+            voter.reclassify(POST_ID, possum)
         }
 
         assertEquals(1, votes.changeCount)

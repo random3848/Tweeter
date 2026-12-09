@@ -8,6 +8,7 @@ private const val ROUND = 2
 private const val RACCOON = "Raccoon"
 private const val POSSUM = "Possum"
 private const val COYOTE = "Coyote"
+private const val MAMMALIA = "Mammalia"
 
 class VoteChangeTest {
     @Test
@@ -116,6 +117,81 @@ class VoteChangeTest {
     @Test(expected = IllegalArgumentException::class)
     fun init_noVoteBeforeOrAfter_throws() {
         VoteChange(POST_ID, ROUND, previousAnimal = null, newAnimal = null)
+    }
+
+    @Test
+    fun changeFrom_voteForAnimal_carriesItsGroup() {
+        val request = VoteRequest(POST_ID, ROUND, POSSUM, MAMMALIA)
+
+        val change = request.changeFrom(savedVote = null, postRound = ROUND)
+
+        assertEquals(MAMMALIA, change?.iconicTaxonName)
+    }
+
+    @Test
+    fun changeFrom_voteWithoutGroup_carriesNoGroup() {
+        val request = VoteRequest(POST_ID, ROUND, POSSUM)
+
+        val change = request.changeFrom(savedVote = null, postRound = ROUND)
+
+        assertEquals("", change?.iconicTaxonName)
+    }
+
+    @Test
+    fun voteGroupsAfter_newAnimalWithGroup_savesItsGroup() {
+        val change = VoteChange(POST_ID, ROUND, null, POSSUM, MAMMALIA)
+
+        val writes = voteGroupsAfter(change, mapOf(POSSUM to 1), groupsBefore = emptyMap())
+
+        assertEquals(mapOf(POSSUM to MAMMALIA), writes)
+    }
+
+    @Test
+    fun voteGroupsAfter_newAnimalWithoutGroup_writesNothing() {
+        val change = VoteChange(POST_ID, ROUND, previousAnimal = null, newAnimal = POSSUM)
+
+        val writes = voteGroupsAfter(change, mapOf(POSSUM to 1), groupsBefore = emptyMap())
+
+        assertEquals(emptyMap<String, String?>(), writes)
+    }
+
+    @Test
+    fun voteGroupsAfter_animalLosingLastVote_deletesItsGroup() {
+        val change = VoteChange(POST_ID, ROUND, previousAnimal = POSSUM, newAnimal = null)
+
+        val writes = voteGroupsAfter(
+            change,
+            countsAfter = mapOf(RACCOON to 1),
+            groupsBefore = mapOf(POSSUM to MAMMALIA, RACCOON to MAMMALIA)
+        )
+
+        assertEquals(mapOf<String, String?>(POSSUM to null), writes)
+    }
+
+    @Test
+    fun voteGroupsAfter_animalWithSavedGroup_keepsSavedGroup() {
+        val change = VoteChange(POST_ID, ROUND, null, POSSUM, iconicTaxonName = "Aves")
+
+        val writes = voteGroupsAfter(
+            change,
+            countsAfter = mapOf(POSSUM to 2),
+            groupsBefore = mapOf(POSSUM to MAMMALIA)
+        )
+
+        assertEquals(emptyMap<String, String?>(), writes)
+    }
+
+    @Test
+    fun voteGroupsAfter_voteMovedToNewAnimal_deletesOldGroupAndSavesNew() {
+        val change = VoteChange(POST_ID, ROUND, RACCOON, POSSUM, MAMMALIA)
+
+        val writes = voteGroupsAfter(
+            change,
+            countsAfter = mapOf(POSSUM to 1),
+            groupsBefore = mapOf(RACCOON to MAMMALIA)
+        )
+
+        assertEquals(mapOf<String, String?>(RACCOON to null, POSSUM to MAMMALIA), writes)
     }
 
     // The counts of [animalCount] animals other than this test's named ones, one vote each.

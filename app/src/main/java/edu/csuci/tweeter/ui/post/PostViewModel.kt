@@ -15,16 +15,14 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.google.firebase.FirebaseException
 import edu.csuci.tweeter.TweeterApplication
 import edu.csuci.tweeter.data.AccountRepository
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.data.CameraFile
 import edu.csuci.tweeter.data.CameraFileStore
 import edu.csuci.tweeter.data.PhotoRepository
 import edu.csuci.tweeter.data.PhotoUploadException
 import edu.csuci.tweeter.data.Post
 import edu.csuci.tweeter.data.PostRepository
-import edu.csuci.tweeter.data.ProfileRepository
-import edu.csuci.tweeter.data.UserProfile
 import edu.csuci.tweeter.data.deleteUnusedPhoto
-import edu.csuci.tweeter.data.getLoggedInProfile
 import edu.csuci.tweeter.location.ExifLocationReader
 import edu.csuci.tweeter.location.GeoPoint
 import edu.csuci.tweeter.location.LocationFix
@@ -37,7 +35,6 @@ import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val CAMERA_MESSAGE_KEY = "cameraMessage"
@@ -51,7 +48,6 @@ private const val CAMERA_MESSAGE_KEY = "cameraMessage"
 class PostViewModel(
     private val photoRepository: PhotoRepository,
     private val postRepository: PostRepository,
-    private val profileRepository: ProfileRepository,
     private val accountRepository: AccountRepository,
     private val photoLocator: PhotoLocator<String>,
     private val photo: ChosenPhoto,
@@ -315,8 +311,11 @@ class PostViewModel(
      * [locationStatus] says it was taken, by the logged-in user, then forgets the photo. Ignored
      * while one runs, while [photoUri] is null, or until the location is known. Fails if nobody
      * is logged in.
+     *
+     * A null [animal] posts a photo of an animal the user doesn't know, which asks others
+     * what it is; [confidence], which is about a named animal, is then left out.
      */
-    fun uploadPhoto(caption: String, animalType: String, confidence: Int?) {
+    fun uploadPhoto(caption: String, animal: AnimalSuggestion?, confidence: Int?) {
         val uri = photo.uri
         val point = (locationStatus as? LocationStatus.Located)?.fix?.point
         if (isUploading || uri == null || point == null) {
@@ -330,12 +329,10 @@ class PostViewModel(
             try {
                 sharePost(
                     photo = LocationFreePhoto(uri),
-                    findAuthor = {
-                        profileRepository.getLoggedInProfile(accountRepository).first()
-                    },
-                    addPost = { uploadedUrl, author ->
+                    findAuthorUid = { accountRepository.loggedInUid.value },
+                    addPost = { uploadedUrl, authorUid ->
                         postRepository.addPost(
-                            newPost(uploadedUrl, point, author, caption, animalType, confidence)
+                            newPost(uploadedUrl, point, authorUid, caption, animal, confidence)
                         )
                     }
                 )
@@ -375,15 +372,13 @@ class PostViewModel(
     private fun newPost(
         photoUrl: String,
         point: GeoPoint,
-        author: UserProfile,
+        authorUid: String,
         caption: String,
-        animalType: String,
+        animal: AnimalSuggestion?,
         confidence: Int?
     ): Post = Post(
         id = UUID.randomUUID().toString(),
-        authorUid = author.uid,
-        username = author.displayName,
-        avatar = author.avatar,
+        authorUid = authorUid,
         locationName = "",
         latitude = point.latitude,
         longitude = point.longitude,
@@ -395,8 +390,9 @@ class PostViewModel(
         isBookmarked = false,
         // Firestore replaces this with the time it receives the post.
         timestamp = Instant.now(),
-        animalType = animalType,
-        confidence = confidence
+        animalType = animal?.name.orEmpty(),
+        confidence = confidence.takeIf { !animal?.name.isNullOrBlank() },
+        iconicTaxonName = animal?.iconicTaxonName.orEmpty()
     )
 
     /** Creates ViewModels using the app's shared repositories. */
@@ -411,7 +407,6 @@ class PostViewModel(
                 PostViewModel(
                     photoRepository = application.container.photoRepository,
                     postRepository = application.container.postRepository,
-                    profileRepository = application.container.profileRepository,
                     accountRepository = application.container.accountRepository,
                     photoLocator = PhotoLocator(
                         readExif = { ExifLocationReader(application).read(Uri.parse(it)) },

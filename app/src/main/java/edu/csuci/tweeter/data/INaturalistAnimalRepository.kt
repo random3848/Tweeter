@@ -51,14 +51,16 @@ class INaturalistAnimalRepository(
     private val userAgent: String,
     private val ioDispatcher: CoroutineDispatcher
 ) : AnimalRepository {
-    override suspend fun searchAnimals(query: String): List<String> {
+    override suspend fun searchAnimals(query: String): List<AnimalSuggestion> {
         val text = query.trim()
         if (text.isEmpty()) {
             return emptyList()
         }
 
-        val names = searchSpecies(text).map { it.postedName }
-        return names.distinctBy { it.lowercase() }
+        val suggestions = searchSpecies(text).map { taxon ->
+            AnimalSuggestion(taxon.postedName, taxon.iconicTaxonName ?: "")
+        }
+        return suggestions.distinctBy { it.name.lowercase() }
     }
 
     /**

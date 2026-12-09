@@ -16,14 +16,16 @@ import edu.csuci.tweeter.data.Comment
 import edu.csuci.tweeter.data.CommentException
 import edu.csuci.tweeter.data.CommentRepository
 import edu.csuci.tweeter.data.ProfileRepository
-import edu.csuci.tweeter.data.getLoggedInProfile
+import edu.csuci.tweeter.data.UserProfile
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -34,12 +36,15 @@ private const val TAG = "CommentsViewModel"
  * What a post's comments show when opened under it.
  *
  * @property comments The post's comments, oldest first.
+ * @property authorNames The name each of their authors has now, by user ID, as
+ *     [UserProfile.createDefault] names one without a profile.
  * @property isLoading Whether the first comments are still loading.
  * @property canComment Whether the user is logged in; guests can only read.
  * @property hasFailed Whether the comments couldn't be read. Logged-in users can still comment.
  */
 data class CommentsUiState(
     val comments: List<Comment> = emptyList(),
+    val authorNames: Map<String, String> = emptyMap(),
     val isLoading: Boolean = true,
     val canComment: Boolean = false,
     val hasFailed: Boolean = false
@@ -50,30 +55,39 @@ data class CommentsUiState(
  *
  * @param postId The post whose comments these are.
  * @param commentRepository Where comments are read and added.
- * @param profileRepository Supplies the commenter's name.
+ * @param profileRepository Supplies the commenters' names.
  * @param accountRepository Tells who is logged in.
+ * @param namesDispatcher Where the comments' authors are named: off the main thread, since it's a
+ *     pass over every profile.
  * @param sharing When [uiState] follows the comments.
  */
 class CommentsViewModel(
     private val postId: String,
     private val commentRepository: CommentRepository,
-    private val profileRepository: ProfileRepository,
+    profileRepository: ProfileRepository,
     private val accountRepository: AccountRepository,
+    namesDispatcher: CoroutineDispatcher,
     sharing: SharingStarted
 ) : ViewModel() {
     /**
-     * The comments and whether the user may add one. Comments that can't be read don't stop a
-     * logged-in user from commenting.
+     * The comments, their authors' names and whether the user may add one. Comments that can't be
+     * read don't stop a logged-in user from commenting.
      */
     val uiState: StateFlow<CommentsUiState> =
-        combine(commentsOrNull(), accountRepository.loggedInUid) { comments, uid ->
+        combine(
+            commentsOrNull(),
+            profileRepository.getProfiles(),
+            accountRepository.loggedInUid
+        ) { comments, profiles, uid ->
             CommentsUiState(
                 comments = comments.orEmpty(),
+                authorNames = authorNamesOf(comments.orEmpty(), profiles),
                 isLoading = false,
                 canComment = uid != null,
                 hasFailed = comments == null
             )
         }
+            .flowOn(namesDispatcher)
             .stateIn(viewModelScope, sharing, CommentsUiState())
 
     /** The comment being typed. */
@@ -148,6 +162,19 @@ class CommentsViewModel(
             emit(null)
         }
 
+    private fun authorNamesOf(
+        comments: List<Comment>,
+        profiles: List<UserProfile>
+    ): Map<String, String> {
+        val profileNames = profiles.associate { profile -> profile.uid to profile.displayName }
+        return comments.associate { comment ->
+            val authorUid = comment.authorUid
+            authorUid to profileNames.getOrElse(authorUid) {
+                UserProfile.createDefault(authorUid).displayName
+            }
+        }
+    }
+
     private suspend fun sendOrLogFailure(text: String) {
         try {
             sendAsLoggedInUser(text)
@@ -159,8 +186,8 @@ class CommentsViewModel(
     }
 
     private suspend fun sendAsLoggedInUser(text: String) {
-        val author = profileRepository.getLoggedInProfile(accountRepository).first() ?: return
-        commentRepository.addComment(postId, author, text)
+        val authorUid = accountRepository.loggedInUid.value ?: return
+        commentRepository.addComment(postId, authorUid, text)
         draft = ""
     }
 
@@ -174,6 +201,7 @@ class CommentsViewModel(
                     commentRepository = application.container.commentRepository,
                     profileRepository = application.container.profileRepository,
                     accountRepository = application.container.accountRepository,
+                    namesDispatcher = Dispatchers.Default,
                     sharing = application.container.whileScreenCollects
                 )
             }

@@ -14,7 +14,7 @@ interface AnimalRepository {
      *
      * @throws AnimalLookupException If the animals can't be searched.
      */
-    suspend fun searchAnimals(query: String): List<String>
+    suspend fun searchAnimals(query: String): List<AnimalSuggestion>
 
     /**
      * The animal that posts tag with [name], matched ignoring case and the spaces around it, or

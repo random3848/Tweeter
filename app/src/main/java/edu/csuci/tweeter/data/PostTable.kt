@@ -24,8 +24,6 @@ class PostTable private constructor(
     val size: Int,
     private val ids: Array<String>,
     private val authorUids: Array<String>,
-    private val usernames: Array<String>,
-    private val avatarInitials: Array<String>,
     private val locationNames: Array<String>,
     private val latitudes: DoubleArray,
     private val longitudes: DoubleArray,
@@ -35,10 +33,12 @@ class PostTable private constructor(
     private val commentCounts: IntArray,
     private val timestampsMillis: LongArray,
     private val animalTypes: Array<String>,
+    private val categories: ByteArray,
     private val confidences: ByteArray,
     private val shownAnimals: Array<String>,
     private val agreements: DoubleArray,
-    private val voteRounds: IntArray
+    private val voteRounds: IntArray,
+    private val authors: PostAuthors
 ) {
     /** The [Post.id] of the post in [row]. */
     fun id(row: Int): String = ids[row]
@@ -46,11 +46,20 @@ class PostTable private constructor(
     /** The [Post.authorUid] of the post in [row]. */
     fun authorUid(row: Int): String = authorUids[row]
 
-    /** The [Post.username] of the post in [row]. */
-    fun username(row: Int): String = usernames[row]
+    /**
+     * The name its author's profile has now, of the post in [row]: blank until [withAuthors] fills
+     * it in, and the default name ([UserProfile.DEFAULT_DISPLAY_NAME]) if they have no profile.
+     */
+    fun authorName(row: Int): String = authors.name(row)
 
-    /** The initials of the [Post.avatar] of the post in [row]. */
-    fun avatarInitials(row: Int): String = avatarInitials[row]
+    /** The initials of [authorName] of the post in [row]. */
+    fun authorInitials(row: Int): String = authors.initials(row)
+
+    /**
+     * The profile photo URL of the author of the post in [row], as [withAuthors] fills it in, or
+     * blank when they have no photo.
+     */
+    fun authorPhotoUrl(row: Int): String = authors.photoUrl(row)
 
     /** The [Post.locationName] of the post in [row]. */
     fun locationName(row: Int): String = locationNames[row]
@@ -78,6 +87,14 @@ class PostTable private constructor(
 
     /** The [Post.animalType] of the post in [row]. */
     fun animalType(row: Int): String = animalTypes[row]
+
+    /**
+     * The [PostCategory] of the post in [row]: the group of the animal it shows
+     * ([shownAnimal]). That is the group the poster saved while the post shows the poster's
+     * animal, and the group saved with the votes once another animal wins.
+     * [PostCategory.OTHER_ANIMALS] when that animal's group isn't known.
+     */
+    fun category(row: Int): PostCategory = PostCategory.entries[categories[row].toInt()]
 
     /** The [Post.confidence] of the post in [row]. */
     fun confidence(row: Int): Int? = confidences[row].takeIf { it != NO_CONFIDENCE }?.toInt()
@@ -149,6 +166,32 @@ class PostTable private constructor(
     }
 
     /**
+     * Returns a table of the same posts showing their authors as their [profiles] have them now:
+     * [authorName], [authorInitials] and [authorPhotoUrl]. It shares this table's other columns,
+     * and is a pass over every post.
+     */
+    fun withAuthors(profiles: List<UserProfile>): PostTable = PostTable(
+        size = size,
+        ids = ids,
+        authorUids = authorUids,
+        locationNames = locationNames,
+        latitudes = latitudes,
+        longitudes = longitudes,
+        imageUris = imageUris,
+        captions = captions,
+        likeCounts = likeCounts,
+        commentCounts = commentCounts,
+        timestampsMillis = timestampsMillis,
+        animalTypes = animalTypes,
+        categories = categories,
+        confidences = confidences,
+        shownAnimals = shownAnimals,
+        agreements = agreements,
+        voteRounds = voteRounds,
+        authors = PostAuthors.of(authorUids, size, profiles)
+    )
+
+    /**
      * Whether [other] holds the same posts as this table, in the same rows. It compares every
      * shown field of every post, so it's a pass over the whole table.
      */
@@ -183,18 +226,18 @@ class PostTable private constructor(
 
     private fun hasSameTexts(other: PostTable): Boolean =
         haveSameRows(ids, other.ids) && haveSameRows(authorUids, other.authorUids) &&
-            haveSameRows(usernames, other.usernames) &&
-            haveSameRows(avatarInitials, other.avatarInitials) &&
             haveSameRows(locationNames, other.locationNames) &&
             haveSameRows(imageUris, other.imageUris) && haveSameRows(captions, other.captions) &&
             haveSameRows(animalTypes, other.animalTypes) &&
-            haveSameRows(shownAnimals, other.shownAnimals)
+            haveSameRows(shownAnimals, other.shownAnimals) &&
+            authors.holdSameAuthors(other.authors, size)
 
     private fun hasSameNumbers(other: PostTable): Boolean =
         haveSameRows(latitudes, other.latitudes) && haveSameRows(longitudes, other.longitudes) &&
             haveSameRows(likeCounts, other.likeCounts) &&
             haveSameRows(commentCounts, other.commentCounts) &&
             haveSameRows(timestampsMillis, other.timestampsMillis) &&
+            haveSameRows(categories, other.categories) &&
             haveSameRows(confidences, other.confidences) &&
             haveSameRows(agreements, other.agreements) && haveSameRows(voteRounds, other.voteRounds)
 
@@ -223,8 +266,6 @@ class PostTable private constructor(
         private var size = 0
         private val ids = Array(capacity) { "" }
         private val authorUids = Array(capacity) { "" }
-        private val usernames = Array(capacity) { "" }
-        private val avatarInitials = Array(capacity) { "" }
         private val locationNames = Array(capacity) { "" }
         private val latitudes = DoubleArray(capacity)
         private val longitudes = DoubleArray(capacity)
@@ -234,10 +275,12 @@ class PostTable private constructor(
         private val commentCounts = IntArray(capacity)
         private val timestampsMillis = LongArray(capacity)
         private val animalTypes = Array(capacity) { "" }
+        private val categories = ByteArray(capacity)
         private val confidences = ByteArray(capacity)
         private val shownAnimals = Array(capacity) { "" }
         private val agreements = DoubleArray(capacity)
         private val voteRounds = IntArray(capacity)
+        private val authors = PostAuthors.blank(capacity)
 
         /**
          * Adds [post] in the next row.
@@ -260,8 +303,6 @@ class PostTable private constructor(
             size = size,
             ids = ids,
             authorUids = authorUids,
-            usernames = usernames,
-            avatarInitials = avatarInitials,
             locationNames = locationNames,
             latitudes = latitudes,
             longitudes = longitudes,
@@ -271,17 +312,17 @@ class PostTable private constructor(
             commentCounts = commentCounts,
             timestampsMillis = timestampsMillis,
             animalTypes = animalTypes,
+            categories = categories,
             confidences = confidences,
             shownAnimals = shownAnimals,
             agreements = agreements,
-            voteRounds = voteRounds
+            voteRounds = voteRounds,
+            authors = authors
         )
 
         private fun addTexts(row: Int, post: Post) {
             ids[row] = post.id
             authorUids[row] = post.authorUid
-            usernames[row] = post.username
-            avatarInitials[row] = post.avatar.initials
             locationNames[row] = post.locationName
             imageUris[row] = post.imageUri
             captions[row] = post.caption
@@ -299,11 +340,24 @@ class PostTable private constructor(
             voteRounds[row] = post.voteRound
         }
 
+        // The poster's group while the post shows the poster's animal, otherwise the group
+        // saved with the votes for the animal it shows, or none for votes cast before groups
+        // were saved.
+        private fun categoryOf(post: Post, shownAnimal: String): PostCategory {
+            val group = if (shownAnimal == post.animalType) {
+                post.iconicTaxonName
+            } else {
+                post.voteGroups[shownAnimal].orEmpty()
+            }
+            return PostCategory.fromIconicTaxonName(group)
+        }
+
         // The animal [post] shows and the agreement on it, which is worked out from that animal.
         private fun addVotes(row: Int, post: Post) {
             val shownAnimal = shownAnimalOf(post.animalType, post.voteCounts)
             shownAnimals[row] = shownAnimal
             agreements[row] = agreementOf(shownAnimal, post.animalType, post.voteCounts)
+            categories[row] = categoryOf(post, shownAnimal).ordinal.toByte()
         }
     }
 

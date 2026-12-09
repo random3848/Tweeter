@@ -1,6 +1,7 @@
 package edu.csuci.tweeter.ui.voting
 
 import android.util.Log
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.data.AnimalVote
 import edu.csuci.tweeter.data.PostBallot
 import edu.csuci.tweeter.data.VoteException
@@ -43,11 +44,22 @@ class PostVoter(private val voteRepository: VoteRepository) {
     }
 
     /**
-     * Has the user's post with [postId] name [animal] instead, which clears its votes, unless a
-     * change to its votes is still being saved. One that can't be saved is logged; the post then
-     * keeps its animal.
+     * Votes for [animal] instead of the [ballot]'s vote, as picking an animal in a dialog does,
+     * unless a change to the votes on the post is still being saved. A vote that already names
+     * [animal] is kept ([VoteRequest.changeFrom]), not taken back. A change that can't be saved is
+     * logged; the post then shows the vote as it was.
      */
-    suspend fun reclassify(postId: String, animal: String) {
+    suspend fun voteFor(ballot: PostBallot, animal: AnimalSuggestion) {
+        val request = VoteRequest(ballot.postId, ballot.round, animal.name, animal.iconicTaxonName)
+        changeVotes(ballot.postId) { voteRepository.vote(request) }
+    }
+
+    /**
+     * Has the user's post with [postId] name [animal] instead, with its group, which clears its
+     * votes, unless a change to its votes is still being saved. One that can't be saved is
+     * logged; the post then keeps its animal.
+     */
+    suspend fun reclassify(postId: String, animal: AnimalSuggestion) {
         changeVotes(postId) { voteRepository.reclassify(postId, animal) }
     }
 
