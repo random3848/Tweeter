@@ -2,6 +2,7 @@
 
 package edu.csuci.tweeter.ui.saved
 
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.data.AnimalVote
 import edu.csuci.tweeter.data.BookmarkRepository
 import edu.csuci.tweeter.data.FakeAccountRepository
@@ -43,10 +44,12 @@ private const val NEWER_SAVED = "newer saved"
 private const val NOT_SAVED = "not saved"
 private const val OLDER_SAVED = "older saved"
 private const val POSSUM = "Possum"
+private const val MAMMALIA = "Mammalia"
 private const val VOTE_ROUND = 0
 
 class SavedPostsViewModelTest {
     private val showOnMapRequest = ShowPostRequest()
+    private val possum = AnimalSuggestion(POSSUM, MAMMALIA)
     private val accountRepository = FakeAccountRepository(initialUid = USER)
     private val likeRepository = FakeLikeRepository(initialLikedPostIds = setOf(OLDER_SAVED))
     private val bookmarkRepository =
@@ -182,9 +185,9 @@ class SavedPostsViewModelTest {
     fun reclassify_reclassifiesPost() = runTest {
         val viewModel = collectedSavedPostsViewModel()
 
-        viewModel.reclassify(NEWER_SAVED, POSSUM)
+        viewModel.reclassify(NEWER_SAVED, possum)
 
-        assertEquals(mapOf(NEWER_SAVED to POSSUM), voteRepository.reclassifiedAnimals.value)
+        assertEquals(mapOf(NEWER_SAVED to possum), voteRepository.reclassifiedAnimals.value)
     }
 
     @Test

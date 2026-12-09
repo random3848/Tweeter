@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import edu.csuci.tweeter.R
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.ui.CenteredMessage
 import edu.csuci.tweeter.ui.feed.PhotoCard
 import edu.csuci.tweeter.ui.navigation.BackTopBar
@@ -120,7 +121,9 @@ fun VotingScreen(
                                 PickAnimalButton(
                                     label = R.string.animal_vote_suggest,
                                     posterNote = null,
-                                    onPick = viewModel::suggestAnimal
+                                    onPick = { suggestion ->
+                                        viewModel.suggestAnimal(suggestion)
+                                    }
                                 )
                             }
                         )
@@ -217,16 +220,16 @@ private fun NoSuggestionsMessage() {
 private fun PickAnimalButton(
     @StringRes label: Int,
     @StringRes posterNote: Int?,
-    onPick: (String) -> Unit
+    onPick: (AnimalSuggestion) -> Unit
 ) {
     var isPickingAnimal by rememberSaveable { mutableStateOf(false) }
     IdentifyButton(label = label, onClick = { isPickingAnimal = true })
     if (isPickingAnimal) {
         AnimalVoteDialog(
             posterNote = posterNote,
-            onPick = { animal ->
+            onPick = { suggestion ->
                 isPickingAnimal = false
-                onPick(animal)
+                onPick(suggestion)
             },
             onDismiss = { isPickingAnimal = false }
         )

@@ -52,11 +52,17 @@ object PostDocument {
         /** How sure the poster is of [ANIMAL_TYPE], 1 to 5. */
         CONFIDENCE("confidence"),
 
+        /** The iNaturalist group of [ANIMAL_TYPE], such as "Aves". */
+        ICONIC_TAXON_NAME("iconicTaxonName"),
+
         /** How many users voted for each animal, a map from its name to the count. */
         VOTE_COUNTS("voteCounts"),
 
         /** How many times the poster reclassified the post. */
-        VOTE_ROUND("voteRound")
+        VOTE_ROUND("voteRound"),
+
+        /** The iNaturalist group of each voted animal, a map from its name to the group. */
+        VOTE_GROUPS("voteGroups")
     }
 
     /**
@@ -75,6 +81,12 @@ object PostDocument {
         put(Field.TIMESTAMP.key, FieldValue.serverTimestamp())
         if (post.authorUid.isNotEmpty()) put(Field.AUTHOR_UID.key, post.authorUid)
         post.confidence?.let { put(Field.CONFIDENCE.key, it) }
+        if (post.iconicTaxonName.isNotEmpty()) {
+            put(Field.ICONIC_TAXON_NAME.key, post.iconicTaxonName)
+        }
+        if (post.voteGroups.isNotEmpty()) {
+            put(Field.VOTE_GROUPS.key, post.voteGroups)
+        }
         put(Field.VOTE_COUNTS.key, post.voteCounts)
         put(Field.VOTE_ROUND.key, post.voteRound)
     }
@@ -112,7 +124,9 @@ object PostDocument {
             timestamp = timestamp.toInstant(),
             animalType = animalType,
             confidence = confidenceIn(fields, animalType),
+            iconicTaxonName = textIn(fields, Field.ICONIC_TAXON_NAME),
             voteCounts = voteCountsOf(fields[Field.VOTE_COUNTS.ordinal]),
+            voteGroups = voteGroupsOf(fields[Field.VOTE_GROUPS.ordinal]),
             voteRound = countIn(fields, Field.VOTE_ROUND)
         )
     }
@@ -147,6 +161,22 @@ object PostDocument {
     }
 
     /**
+     * Returns the vote groups stored as [value], the [Field.VOTE_GROUPS] of a document: each
+     * animal's group, leaving out those that aren't text. None when [value] is missing or not
+     * a map.
+     */
+    fun voteGroupsOf(value: Any?): Map<String, String> {
+        val stored = (value as? Map<*, *>)?.takeIf { it.isNotEmpty() } ?: return emptyMap()
+        val voteGroups = HashMap<String, String>(stored.size)
+        for ((animal, group) in stored) {
+            if (animal is String && group is String) {
+                voteGroups[animal] = group
+            }
+        }
+        return voteGroups
+    }
+
+    /**
      * Returns the votes on the post stored with [fields], indexed by [Field.ordinal]: the animal it
      * names, its voting round and its vote counts, which default as in [toPost].
      */
@@ -157,15 +187,19 @@ object PostDocument {
     )
 
     /**
-     * Returns the changes to a post's fields that reclassify it as [animal]: the animal it names,
-     * then no votes and no confidence, which were about the animal it named before, and the next
-     * voting round, which Firestore counts up from the one it holds.
+     * Returns the changes to a post's fields that reclassify it as [animal]: the animal it names
+     * and its iNaturalist group, which is removed when [animal] has none so that the old animal's
+     * group doesn't stay, then no votes, no vote groups and no confidence, which were about the
+     * animal it named before, and the next voting round, which Firestore counts up from the one
+     * it holds.
      */
-    fun reclassifiedFields(animal: String): Map<String, Any> = mapOf(
-        Field.ANIMAL_TYPE.key to animal,
+    fun reclassifiedFields(animal: AnimalSuggestion): Map<String, Any> = mapOf(
+        Field.ANIMAL_TYPE.key to animal.name,
+        Field.ICONIC_TAXON_NAME.key to animal.iconicTaxonName.ifEmpty { FieldValue.delete() },
         Field.VOTE_COUNTS.key to emptyMap<String, Int>(),
         Field.VOTE_ROUND.key to FieldValue.increment(1),
-        Field.CONFIDENCE.key to FieldValue.delete()
+        Field.CONFIDENCE.key to FieldValue.delete(),
+        Field.VOTE_GROUPS.key to emptyMap<String, String>()
     )
 
     private fun textIn(fields: Array<Any?>, field: Field): String =

@@ -13,11 +13,24 @@ private const val EARTH_RADIUS_METERS = 6_371_000.0
  * formula, which stays accurate for points close together and takes the short way across the
  * antimeridian.
  */
-fun GeoPoint.distanceMetersTo(other: GeoPoint): Double {
+fun GeoPoint.distanceMetersTo(other: GeoPoint): Double =
+    distanceMeters(latitude, longitude, other.latitude, other.longitude)
+
+/**
+ * The distance in meters between two points given as latitudes and longitudes in degrees, as
+ * [distanceMetersTo] finds it. It takes the coordinates themselves so that a pass over every post
+ * needn't make a [GeoPoint] for each.
+ */
+fun distanceMeters(
+    latitude: Double,
+    longitude: Double,
+    otherLatitude: Double,
+    otherLongitude: Double
+): Double {
     val latitudeRadians = Math.toRadians(latitude)
-    val otherLatitudeRadians = Math.toRadians(other.latitude)
+    val otherLatitudeRadians = Math.toRadians(otherLatitude)
     val halfLatitudeChange = (otherLatitudeRadians - latitudeRadians) / 2
-    val halfLongitudeChange = Math.toRadians(other.longitude - longitude) / 2
+    val halfLongitudeChange = Math.toRadians(otherLongitude - longitude) / 2
     val haversine = sin(halfLatitudeChange) * sin(halfLatitudeChange) +
         cos(latitudeRadians) * cos(otherLatitudeRadians) *
         sin(halfLongitudeChange) * sin(halfLongitudeChange)

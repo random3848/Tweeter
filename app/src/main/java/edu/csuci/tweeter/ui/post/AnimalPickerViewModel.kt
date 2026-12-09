@@ -12,6 +12,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import edu.csuci.tweeter.TweeterApplication
 import edu.csuci.tweeter.data.AnimalLookupException
 import edu.csuci.tweeter.data.AnimalRepository
+import edu.csuci.tweeter.data.AnimalSuggestion
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -43,11 +44,11 @@ class AnimalPickerViewModel(private val animalRepository: AnimalRepository) : Vi
         private set
 
     /** The animal chosen from the suggestions, or null while none is. */
-    var chosenAnimal by mutableStateOf<String?>(null)
+    var chosenAnimal by mutableStateOf<AnimalSuggestion?>(null)
         private set
 
     /** Animals matching [query], best first; empty once one is chosen or the field is blank. */
-    var suggestions by mutableStateOf<List<String>>(emptyList())
+    var suggestions by mutableStateOf<List<AnimalSuggestion>>(emptyList())
         private set
 
     /**
@@ -97,11 +98,11 @@ class AnimalPickerViewModel(private val animalRepository: AnimalRepository) : Vi
         }
     }
 
-    /** Chooses [animal], one of the [suggestions], as the post's animal. */
-    fun chooseAnimal(animal: String) {
+    /** Chooses [suggestion], one of the [suggestions], as the post's animal. */
+    fun chooseAnimal(suggestion: AnimalSuggestion) {
         searchJob?.cancel()
-        query = animal
-        chosenAnimal = animal
+        query = suggestion.name
+        chosenAnimal = suggestion
         isUnknown = false
         suggestions = emptyList()
     }

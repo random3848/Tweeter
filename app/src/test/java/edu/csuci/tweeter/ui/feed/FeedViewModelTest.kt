@@ -3,6 +3,7 @@
 package edu.csuci.tweeter.ui.feed
 
 import edu.csuci.tweeter.data.AccountRepository
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.data.AnimalVote
 import edu.csuci.tweeter.data.BookmarkRepository
 import edu.csuci.tweeter.data.FakeAccountRepository
@@ -18,6 +19,7 @@ import edu.csuci.tweeter.data.ListenerBookmarkRepository
 import edu.csuci.tweeter.data.PhotoRepository
 import edu.csuci.tweeter.data.Post
 import edu.csuci.tweeter.data.PostBallot
+import edu.csuci.tweeter.data.PostCategory
 import edu.csuci.tweeter.data.PostDeleter
 import edu.csuci.tweeter.data.PostLookup
 import edu.csuci.tweeter.data.PostLookupException
@@ -28,6 +30,8 @@ import edu.csuci.tweeter.data.UnsavableBookmarkRepository
 import edu.csuci.tweeter.data.UnsavableLikeRepository
 import edu.csuci.tweeter.data.VoteRepository
 import edu.csuci.tweeter.data.assertSamePosts
+import edu.csuci.tweeter.location.GeoPoint
+import edu.csuci.tweeter.location.RoughLocationSource
 import edu.csuci.tweeter.ui.navigation.ShowPostRequest
 import edu.csuci.tweeter.ui.voting.PostVoter
 import java.time.Clock
@@ -74,6 +78,7 @@ private const val FOLLOWED_OLDER_POST_ID = "followed-older"
 private const val FOLLOWER_POST_ID = "follower"
 private const val DELETED_POST_ID = "deleted"
 private const val POSSUM = "Possum"
+private const val MAMMALIA = "Mammalia"
 private const val VOTE_ROUND = 0
 
 class FeedViewModelTest {
@@ -82,6 +87,19 @@ class FeedViewModelTest {
     private val likedPostId = SAMPLE_POSTS[0].id
     private val unlikedPostId = SAMPLE_POSTS[1].id
     private val clock = Clock.fixed(Instant.now(), ZoneOffset.UTC)
+    private val possum = AnimalSuggestion(POSSUM, MAMMALIA)
+    private val campus = GeoPoint(34.1626, -119.0434)
+    private val laCityHall = GeoPoint(34.0537, -118.2428)
+    private val nearPost = SAMPLE_POSTS[0].copy(
+        id = "near",
+        latitude = campus.latitude,
+        longitude = campus.longitude
+    )
+    private val farPost = SAMPLE_POSTS[1].copy(
+        id = "far",
+        latitude = laCityHall.latitude,
+        longitude = laCityHall.longitude
+    )
 
     // Newest first, as the repository gives them: each order puts them differently.
     private val rankedPosts = listOf(
@@ -135,6 +153,144 @@ class FeedViewModelTest {
         repository.addPost(post)
 
         assertEquals(NEW_POST_ID, viewModel.uiState.value.posts.id(0))
+    }
+
+    @Test
+    fun applyFilters_filtersPostsByCategory() = runTest {
+        val birdPost = SAMPLE_POSTS[0].copy(
+            id = "bird",
+            animalType = "Bald Eagle",
+            iconicTaxonName = "Aves"
+        )
+        val ungroupedPost = SAMPLE_POSTS[1].copy(
+            id = "ungrouped",
+            iconicTaxonName = ""
+        )
+        val repository = FakePostRepository(listOf(birdPost, ungroupedPost))
+        val viewModel = collectedFeedViewModel(repository)
+
+        viewModel.applyFilters(setOf(PostCategory.BIRDS), DistanceFilter.ANYWHERE)
+
+        assertEquals(listOf("bird"), viewModel.uiState.value.shownPostIds())
+    }
+
+    @Test
+    fun applyFilters_preservesCommentCount() = runTest {
+        val birdPost = SAMPLE_POSTS[0].copy(
+            id = "bird",
+            animalType = "Bald Eagle",
+            commentCount = 5,
+            iconicTaxonName = "Aves"
+        )
+        val repository = FakePostRepository(listOf(birdPost))
+        val viewModel = collectedFeedViewModel(repository)
+
+        viewModel.applyFilters(setOf(PostCategory.BIRDS), DistanceFilter.ANYWHERE)
+
+        assertEquals(
+            5,
+            viewModel.uiState.value.posts.commentCount(viewModel.uiState.value.listedPosts.rows[0])
+        )
+    }
+
+    @Test
+    fun distanceFilter_withoutLocation_keepsAllPosts() = runTest {
+        val repository = FakePostRepository(listOf(nearPost, farPost))
+        val viewModel = collectedFeedViewModel(
+            repository = repository,
+            roughLocationSource = RoughLocationSource { null }
+        )
+
+        viewModel.applyFilters(emptySet(), DistanceFilter.FIVE_MILES)
+
+        assertEquals(2, viewModel.uiState.value.listedPosts.rows.size)
+    }
+
+    @Test
+    fun distanceFilter_withLocation_keepsOnlyNearbyPosts() = runTest {
+        val viewModel = collectedFeedViewModel(
+            repository = FakePostRepository(listOf(nearPost, farPost)),
+            roughLocationSource = RoughLocationSource { campus }
+        )
+
+        viewModel.refreshLocation()
+        viewModel.applyFilters(emptySet(), DistanceFilter.FIVE_MILES)
+
+        assertEquals(listOf(nearPost.id), viewModel.uiState.value.shownPostIds())
+    }
+
+    @Test
+    fun refreshLocation_locationFound_letsDistanceFilterBeUsed() = runTest {
+        val viewModel = collectedFeedViewModel(
+            roughLocationSource = RoughLocationSource { campus }
+        )
+
+        viewModel.refreshLocation()
+
+        assertTrue(viewModel.uiState.value.canFilterByDistance)
+    }
+
+    @Test
+    fun refreshLocation_noLocationFound_isNotReadingAndCannotFilterByDistance() = runTest {
+        val viewModel = collectedFeedViewModel(
+            roughLocationSource = RoughLocationSource { null }
+        )
+
+        viewModel.refreshLocation()
+
+        val uiState = viewModel.uiState.value
+        assertFalse(uiState.isReadingLocation)
+        assertFalse(uiState.canFilterByDistance)
+    }
+
+    @Test
+    fun refreshLocation_whileReading_isReadingLocation() = runTest {
+        val location = CompletableDeferred<GeoPoint?>()
+        val viewModel = collectedFeedViewModel(
+            roughLocationSource = RoughLocationSource { location.await() }
+        )
+
+        viewModel.refreshLocation()
+
+        assertTrue(viewModel.uiState.value.isReadingLocation)
+    }
+
+    @Test
+    fun showInFeedRequest_postHiddenByFilter_clearsFiltersAndShowsPost() = runTest {
+        val birdPost = SAMPLE_POSTS[0].copy(id = "bird", iconicTaxonName = "Aves")
+        val mammalPost = SAMPLE_POSTS[1].copy(id = "mammal", iconicTaxonName = "Mammalia")
+        val repository = FakePostRepository(listOf(birdPost, mammalPost))
+        val viewModel = collectedFeedViewModel(
+            repository = repository,
+            roughLocationSource = RoughLocationSource { null }
+        )
+
+        viewModel.applyFilters(setOf(PostCategory.BIRDS), DistanceFilter.ANYWHERE)
+        showInFeedRequest.send("mammal")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(0, viewModel.uiState.value.filterState.activeCount)
+        assertEquals("mammal", viewModel.uiState.value.postIdToShow())
+    }
+
+    @Test
+    fun clearFilters_resetsPosts() = runTest {
+        val birdPost = SAMPLE_POSTS[0].copy(
+            id = "bird",
+            animalType = "Bald Eagle",
+            iconicTaxonName = "Aves"
+        )
+        val ungroupedPost = SAMPLE_POSTS[1].copy(
+            id = "ungrouped",
+            iconicTaxonName = ""
+        )
+        val repository = FakePostRepository(listOf(birdPost, ungroupedPost))
+        val viewModel = collectedFeedViewModel(repository)
+
+        viewModel.applyFilters(setOf(PostCategory.BIRDS), DistanceFilter.ANYWHERE)
+        viewModel.clearFilters()
+
+        assertEquals(2, viewModel.uiState.value.listedPosts.rows.size)
     }
 
     @Test
@@ -651,9 +807,9 @@ class FeedViewModelTest {
         val votes = FakeVoteRepository()
         val viewModel = feedViewModelFollowingVotes(votes)
 
-        viewModel.reclassify(likedPostId, POSSUM)
+        viewModel.reclassify(likedPostId, possum)
 
-        assertEquals(mapOf(likedPostId to POSSUM), votes.reclassifiedAnimals.value)
+        assertEquals(mapOf(likedPostId to possum), votes.reclassifiedAnimals.value)
     }
 
     private fun feedViewModel(
@@ -664,7 +820,8 @@ class FeedViewModelTest {
         postsDispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(),
         votes: VoteRepository = FakeVoteRepository(),
         bookmarks: BookmarkRepository = FakeBookmarkRepository(),
-        postLookup: PostLookup = FakePostLookup(SAMPLE_POSTS)
+        postLookup: PostLookup = FakePostLookup(SAMPLE_POSTS),
+        roughLocationSource: RoughLocationSource = RoughLocationSource { null }
     ): FeedViewModel = FeedViewModel(
         postRepository = repository,
         postLiker = PostLiker(likes),
@@ -681,6 +838,7 @@ class FeedViewModelTest {
         showInFeedRequest = showInFeedRequest,
         postLookup = postLookup,
         showOnMapRequest = showOnMapRequest,
+        roughLocationSource = roughLocationSource,
         postsDispatcher = postsDispatcher,
         clock = clock,
         sharing = SharingStarted.WhileSubscribed()
@@ -694,7 +852,8 @@ class FeedViewModelTest {
         account: AccountRepository = FakeAccountRepository(USER_UID),
         follows: FollowRepository = FakeFollowRepository(),
         bookmarks: BookmarkRepository = FakeBookmarkRepository(),
-        postLookup: PostLookup = FakePostLookup(SAMPLE_POSTS)
+        postLookup: PostLookup = FakePostLookup(SAMPLE_POSTS),
+        roughLocationSource: RoughLocationSource = RoughLocationSource { null }
     ): FeedViewModel {
         val viewModel = feedViewModel(
             repository,
@@ -703,7 +862,8 @@ class FeedViewModelTest {
             follows,
             postsDispatcher = UnconfinedTestDispatcher(testScheduler),
             bookmarks = bookmarks,
-            postLookup = postLookup
+            postLookup = postLookup,
+            roughLocationSource = roughLocationSource
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()

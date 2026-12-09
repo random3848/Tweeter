@@ -22,6 +22,8 @@ private const val MOST_CONFIDENT = 5
 private const val LIKE_COUNT = 12
 private const val RACCOON = "Raccoon"
 private const val POSSUM = "Possum"
+private const val BROWN_PELICAN = "Brown pelican"
+private const val HARBOR_SEAL = "Harbor seal"
 private const val VOTE_ROUND = 2
 
 class PostTableTest {
@@ -69,6 +71,75 @@ class PostTableTest {
         val table = PostTable.of(listOf(SAMPLE_POSTS.first().copy(likeCount = LIKE_COUNT)))
 
         assertEquals(LIKE_COUNT, table.likeCount(0))
+    }
+
+    @Test
+    fun category_postSavedAsAves_returnsBirds() {
+        val table = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "Aves")))
+
+        assertEquals(PostCategory.BIRDS, table.category(0))
+    }
+
+    @Test
+    fun category_postWithoutGroup_returnsAnimals() {
+        val table = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "")))
+
+        assertEquals(PostCategory.OTHER_ANIMALS, table.category(0))
+    }
+
+    @Test
+    fun category_votesSwitchedToAnimalWithGroup_isThatGroup() {
+        val post = SAMPLE_POSTS[0].copy(
+            animalType = BROWN_PELICAN,
+            iconicTaxonName = "Aves",
+            voteCounts = mapOf(HARBOR_SEAL to 2),
+            voteGroups = mapOf(HARBOR_SEAL to "Mammalia")
+        )
+
+        val table = PostTable.of(listOf(post))
+
+        assertEquals(PostCategory.MAMMALS, table.category(0))
+    }
+
+    @Test
+    fun category_posterAnimalStillShown_isPostersGroup() {
+        val post = SAMPLE_POSTS[0].copy(
+            animalType = BROWN_PELICAN,
+            iconicTaxonName = "Aves",
+            voteCounts = mapOf(HARBOR_SEAL to 1),
+            voteGroups = mapOf(HARBOR_SEAL to "Mammalia")
+        )
+
+        val table = PostTable.of(listOf(post))
+
+        assertEquals(PostCategory.BIRDS, table.category(0))
+    }
+
+    @Test
+    fun category_votesSwitchedToAnimalWithoutGroup_isAnimals() {
+        val post = SAMPLE_POSTS[0].copy(
+            animalType = BROWN_PELICAN,
+            iconicTaxonName = "Aves",
+            voteCounts = mapOf(HARBOR_SEAL to 2)
+        )
+
+        val table = PostTable.of(listOf(post))
+
+        assertEquals(PostCategory.OTHER_ANIMALS, table.category(0))
+    }
+
+    @Test
+    fun category_postWithoutAnimalGetsMajority_isMajoritysGroup() {
+        val post = SAMPLE_POSTS[0].copy(
+            animalType = "",
+            iconicTaxonName = "",
+            voteCounts = mapOf(HARBOR_SEAL to 2),
+            voteGroups = mapOf(HARBOR_SEAL to "Mammalia")
+        )
+
+        val table = PostTable.of(listOf(post))
+
+        assertEquals(PostCategory.MAMMALS, table.category(0))
     }
 
     @Test
@@ -328,6 +399,14 @@ class PostTableTest {
         val full = PostTable.of(listOf(SAMPLE_POSTS[0]))
 
         assertTrue(full.holdsSamePosts(builderWithRoomAfter(SAMPLE_POSTS[0]).build()))
+    }
+
+    @Test
+    fun holdsSamePosts_differentGroup_returnsFalse() {
+        val birdTable = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "Aves")))
+        val mammalTable = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "Mammalia")))
+
+        assertFalse(birdTable.holdsSamePosts(mammalTable))
     }
 
     @Test

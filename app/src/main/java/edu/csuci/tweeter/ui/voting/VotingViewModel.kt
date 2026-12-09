@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import edu.csuci.tweeter.TweeterApplication
 import edu.csuci.tweeter.data.AccountRepository
+import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.data.AnimalVote
 import edu.csuci.tweeter.data.PostBallot
 import edu.csuci.tweeter.data.PostRepository
@@ -119,7 +120,7 @@ class VotingViewModel(
      * Votes for [animal], one the user suggests the post shows, instead of the user's current
      * vote, which it keeps if it already names [animal] ([PostVoter.voteFor]).
      */
-    fun suggestAnimal(animal: String) {
+    fun suggestAnimal(animal: AnimalSuggestion) {
         val ballot = uiState.value.ballot ?: return
         viewModelScope.launch { postVoter.voteFor(ballot, animal) }
     }
@@ -128,7 +129,7 @@ class VotingViewModel(
      * Has the user's post, which shows no animal, name [animal], which clears the animals others
      * suggested ([PostVoter.reclassify]).
      */
-    fun nameAnimal(animal: String) {
+    fun nameAnimal(animal: AnimalSuggestion) {
         viewModelScope.launch { postVoter.reclassify(postId, animal) }
     }
 

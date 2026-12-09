@@ -13,7 +13,7 @@ class UnsavableVoteRepository : VoteRepository by FakeVoteRepository() {
         refuse()
     }
 
-    override suspend fun reclassify(postId: String, animal: String) {
+    override suspend fun reclassify(postId: String, animal: AnimalSuggestion) {
         refuse()
     }
 

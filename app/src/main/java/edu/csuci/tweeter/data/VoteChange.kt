@@ -18,6 +18,8 @@ const val MAX_VOTED_ANIMALS = 50
  *     they had none.
  * @property newAnimal The animal the user votes for now, which gains the vote, or null if they
  *     take it back.
+ * @property iconicTaxonName The iNaturalist group of [newAnimal]; empty when unknown. The post
+ *     keeps it only if it has no group for [newAnimal] yet ([voteGroupsAfter]).
  * @throws IllegalArgumentException If [previousAnimal] and [newAnimal] are the same, so that every
  *     change changes some count.
  */
@@ -25,7 +27,8 @@ data class VoteChange(
     val postId: String,
     val round: Int,
     val previousAnimal: String?,
-    val newAnimal: String?
+    val newAnimal: String?,
+    val iconicTaxonName: String = ""
 ) {
     init {
         require(previousAnimal != newAnimal) { "A vote change from $previousAnimal to itself" }
@@ -69,4 +72,30 @@ private fun MutableMap<String, Int>.takeVoteFrom(animal: String) {
 
 private fun MutableMap<String, Int>.giveVoteTo(animal: String) {
     this[animal] = getOrDefault(animal, 0) + 1
+}
+
+/**
+ * Returns the writes [change] makes to a post's [Post.voteGroups], by animal: a group to save, or
+ * null to delete the group of an animal that has no votes left ([countsAfter]). An animal not in
+ * the result keeps what the post has. The vote's group is saved only for an animal the post has
+ * no group for ([groupsBefore]), since a saved group stays as it is.
+ */
+fun voteGroupsAfter(
+    change: VoteChange,
+    countsAfter: Map<String, Int>,
+    groupsBefore: Map<String, String>
+): Map<String, String?> {
+    val writes = HashMap<String, String?>()
+    for (animal in listOfNotNull(change.previousAnimal, change.newAnimal)) {
+        if (animal !in countsAfter) {
+            writes[animal] = null
+        } else if (
+            animal == change.newAnimal &&
+            change.iconicTaxonName.isNotEmpty() &&
+            animal !in groupsBefore
+        ) {
+            writes[animal] = change.iconicTaxonName
+        }
+    }
+    return writes
 }

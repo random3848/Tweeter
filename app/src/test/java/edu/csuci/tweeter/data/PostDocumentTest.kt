@@ -39,6 +39,13 @@ class PostDocumentTest {
     }
 
     @Test
+    fun fieldsOf_postWithVoteGroups_storesThem() {
+        val fields = PostDocument.fieldsOf(post.copy(voteGroups = mapOf(POSSUM to MAMMALIA)))
+
+        assertEquals(mapOf(POSSUM to MAMMALIA), fields["voteGroups"])
+    }
+
+    @Test
     fun toPost_fieldsOfPostWithAuthor_returnsSamePost() {
         val postWithAuthor = post.copy(authorUid = "uid")
         val fields = storedFieldsOf(postWithAuthor)
@@ -134,6 +141,22 @@ class PostDocumentTest {
     }
 
     @Test
+    fun fieldsOf_postWithGroup_storesIconicTaxonName() {
+        val fields = PostDocument.fieldsOf(post.copy(iconicTaxonName = AVES))
+
+        assertEquals(AVES, fields["iconicTaxonName"])
+    }
+
+    @Test
+    fun toPost_missingIconicTaxonName_readsEmpty() {
+        val fields = storedFieldsOf(post.copy(iconicTaxonName = AVES)) - "iconicTaxonName"
+
+        val result = PostDocument.toPost(post.id, Field.entries.readFrom(fields))
+
+        assertEquals("", result?.iconicTaxonName)
+    }
+
+    @Test
     fun toPost_fieldsOfPostWithVotes_returnsSamePost() {
         val postWithVotes = post.copy(voteCounts = mapOf(RACCOON to 2), voteRound = VOTE_ROUND)
         val fields = storedFieldsOf(postWithVotes)
@@ -170,6 +193,15 @@ class PostDocumentTest {
     }
 
     @Test
+    fun toPost_missingVoteGroups_readsNone() {
+        val fields = storedFieldsOf(post) - "voteGroups"
+
+        val result = PostDocument.toPost(post.id, Field.entries.readFrom(fields))
+
+        assertEquals(emptyMap<String, String>(), result?.voteGroups)
+    }
+
+    @Test
     fun voteTallyOf_fieldsOfPostWithVotes_readsItsAnimalRoundAndCounts() {
         val postWithVotes = post.copy(
             animalType = RACCOON,
@@ -192,22 +224,43 @@ class PostDocumentTest {
 
     @Test
     fun reclassifiedFields_namesAnimalAndClearsVotes() {
-        val fields = PostDocument.reclassifiedFields(POSSUM)
+        val fields = PostDocument.reclassifiedFields(possum)
 
         assertEquals(POSSUM, fields["animalType"])
         assertEquals(emptyMap<String, Int>(), fields["voteCounts"])
     }
 
     @Test
+    fun reclassifiedFields_clearsVoteGroups() {
+        val fields = PostDocument.reclassifiedFields(possum)
+
+        assertEquals(emptyMap<String, String>(), fields["voteGroups"])
+    }
+
+    @Test
+    fun reclassifiedFields_animalWithGroup_setsIconicTaxonName() {
+        val fields = PostDocument.reclassifiedFields(possum)
+
+        assertEquals(MAMMALIA, fields["iconicTaxonName"])
+    }
+
+    @Test
+    fun reclassifiedFields_animalWithoutGroup_removesIconicTaxonName() {
+        val fields = PostDocument.reclassifiedFields(AnimalSuggestion(POSSUM, ""))
+
+        assertEquals(FieldValue.delete(), fields["iconicTaxonName"])
+    }
+
+    @Test
     fun reclassifiedFields_removesConfidence() {
-        val fields = PostDocument.reclassifiedFields(POSSUM)
+        val fields = PostDocument.reclassifiedFields(possum)
 
         assertEquals(FieldValue.delete(), fields["confidence"])
     }
 
     @Test
     fun reclassifiedFields_leavesNextRoundForFirestore() {
-        val fields = PostDocument.reclassifiedFields(POSSUM)
+        val fields = PostDocument.reclassifiedFields(possum)
 
         // Firestore adds one to the round it holds; FieldValue can't tell which change it makes.
         assertTrue(fields["voteRound"] is FieldValue)
@@ -217,12 +270,16 @@ class PostDocumentTest {
     private fun storedFieldsOf(post: Post): Map<String, Any> =
         PostDocument.fieldsOf(post) + ("timestamp" to Timestamp(post.timestamp))
 
+    private val possum = AnimalSuggestion(POSSUM, MAMMALIA)
+
     private companion object {
         const val OUT_OF_RANGE_CONFIDENCE = 6L
         const val VOTE_ROUND = 3
         const val RACCOON = "Raccoon"
         const val POSSUM = "Possum"
         const val COYOTE = "Coyote"
+        const val AVES = "Aves"
+        const val MAMMALIA = "Mammalia"
 
         // What posts stored of their author's profile before they showed the profile itself.
         val COPIED_PROFILE_FIELDS = setOf("username", "avatarInitials")

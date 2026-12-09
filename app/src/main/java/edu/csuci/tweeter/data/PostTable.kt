@@ -33,6 +33,7 @@ class PostTable private constructor(
     private val commentCounts: IntArray,
     private val timestampsMillis: LongArray,
     private val animalTypes: Array<String>,
+    private val categories: ByteArray,
     private val confidences: ByteArray,
     private val shownAnimals: Array<String>,
     private val agreements: DoubleArray,
@@ -86,6 +87,14 @@ class PostTable private constructor(
 
     /** The [Post.animalType] of the post in [row]. */
     fun animalType(row: Int): String = animalTypes[row]
+
+    /**
+     * The [PostCategory] of the post in [row]: the group of the animal it shows
+     * ([shownAnimal]). That is the group the poster saved while the post shows the poster's
+     * animal, and the group saved with the votes once another animal wins.
+     * [PostCategory.OTHER_ANIMALS] when that animal's group isn't known.
+     */
+    fun category(row: Int): PostCategory = PostCategory.entries[categories[row].toInt()]
 
     /** The [Post.confidence] of the post in [row]. */
     fun confidence(row: Int): Int? = confidences[row].takeIf { it != NO_CONFIDENCE }?.toInt()
@@ -174,6 +183,7 @@ class PostTable private constructor(
         commentCounts = commentCounts,
         timestampsMillis = timestampsMillis,
         animalTypes = animalTypes,
+        categories = categories,
         confidences = confidences,
         shownAnimals = shownAnimals,
         agreements = agreements,
@@ -227,6 +237,7 @@ class PostTable private constructor(
             haveSameRows(likeCounts, other.likeCounts) &&
             haveSameRows(commentCounts, other.commentCounts) &&
             haveSameRows(timestampsMillis, other.timestampsMillis) &&
+            haveSameRows(categories, other.categories) &&
             haveSameRows(confidences, other.confidences) &&
             haveSameRows(agreements, other.agreements) && haveSameRows(voteRounds, other.voteRounds)
 
@@ -264,6 +275,7 @@ class PostTable private constructor(
         private val commentCounts = IntArray(capacity)
         private val timestampsMillis = LongArray(capacity)
         private val animalTypes = Array(capacity) { "" }
+        private val categories = ByteArray(capacity)
         private val confidences = ByteArray(capacity)
         private val shownAnimals = Array(capacity) { "" }
         private val agreements = DoubleArray(capacity)
@@ -300,6 +312,7 @@ class PostTable private constructor(
             commentCounts = commentCounts,
             timestampsMillis = timestampsMillis,
             animalTypes = animalTypes,
+            categories = categories,
             confidences = confidences,
             shownAnimals = shownAnimals,
             agreements = agreements,
@@ -327,11 +340,24 @@ class PostTable private constructor(
             voteRounds[row] = post.voteRound
         }
 
+        // The poster's group while the post shows the poster's animal, otherwise the group
+        // saved with the votes for the animal it shows, or none for votes cast before groups
+        // were saved.
+        private fun categoryOf(post: Post, shownAnimal: String): PostCategory {
+            val group = if (shownAnimal == post.animalType) {
+                post.iconicTaxonName
+            } else {
+                post.voteGroups[shownAnimal].orEmpty()
+            }
+            return PostCategory.fromIconicTaxonName(group)
+        }
+
         // The animal [post] shows and the agreement on it, which is worked out from that animal.
         private fun addVotes(row: Int, post: Post) {
             val shownAnimal = shownAnimalOf(post.animalType, post.voteCounts)
             shownAnimals[row] = shownAnimal
             agreements[row] = agreementOf(shownAnimal, post.animalType, post.voteCounts)
+            categories[row] = categoryOf(post, shownAnimal).ordinal.toByte()
         }
     }
 
