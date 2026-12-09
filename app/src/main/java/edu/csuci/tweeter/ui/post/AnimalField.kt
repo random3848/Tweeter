@@ -26,6 +26,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import edu.csuci.tweeter.R
 
+// How tall the suggestions get: four and a half rows, so the half row shows they scroll. Without a
+// limit the ten suggestions are taller than the room on either side of the field once the keyboard
+// is hidden, and the menu is moved over the field to fit on the screen, hiding what was typed.
+private val SUGGESTIONS_MAX_HEIGHT = 216.dp
+
 /**
  * The post's animal field: the user types part of a name and chooses the animal from the
  * suggestions that drop down below it, or says they don't know what it is, which empties the field
@@ -80,7 +85,8 @@ private fun AnimalSearchField(picker: AnimalPickerViewModel) {
         )
         ExposedDropdownMenu(
             expanded = showsSuggestions,
-            onDismissRequest = { isMenuOpen = false }
+            onDismissRequest = { isMenuOpen = false },
+            modifier = Modifier.heightIn(max = SUGGESTIONS_MAX_HEIGHT)
         ) {
             picker.suggestions.forEach { suggestion ->
                 DropdownMenuItem(
