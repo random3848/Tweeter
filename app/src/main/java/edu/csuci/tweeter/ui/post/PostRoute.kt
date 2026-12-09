@@ -14,17 +14,20 @@ object PostRoute
  * @param onLogIn Opens the login form.
  * @param onCreateAccount Opens the registration form.
  * @param onClose Leaves the camera screen.
+ * @param onPosted Leaves for the feed, once a post is shared.
  */
 fun NavGraphBuilder.addPostScreen(
     onLogIn: () -> Unit,
     onCreateAccount: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onPosted: () -> Unit
 ) {
     opaqueComposable<PostRoute> {
         PostScreen(
             onLogIn = onLogIn,
             onCreateAccount = onCreateAccount,
-            onClose = onClose
+            onClose = onClose,
+            onPosted = onPosted
         )
     }
 }

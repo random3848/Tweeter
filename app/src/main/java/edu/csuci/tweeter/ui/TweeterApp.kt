@@ -298,7 +298,8 @@ private fun TweeterNavHost(
         addPostScreen(
             onLogIn = openLogIn,
             onCreateAccount = openCreateAccount,
-            onClose = { navController.navigateUp() }
+            onClose = { navController.navigateUp() },
+            onPosted = { navController.navigateToFeed() }
         )
         addMapScreen()
         addProfileScreen(

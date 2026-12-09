@@ -77,6 +77,7 @@ import kotlin.math.roundToInt
  * @param onLogIn Opens the login form.
  * @param onCreateAccount Opens the registration form.
  * @param onClose Leaves the camera screen.
+ * @param onPosted Leaves for the feed, once a post is shared.
  * @param modifier Applied to the whole screen.
  * @param postViewModel Shares the post and says whether anyone is logged in.
  */
@@ -85,10 +86,20 @@ fun PostScreen(
     onLogIn: () -> Unit,
     onCreateAccount: () -> Unit,
     onClose: () -> Unit,
+    onPosted: () -> Unit,
     modifier: Modifier = Modifier,
     postViewModel: PostViewModel = viewModel(factory = PostViewModel.factory)
 ) {
     val loggedInUid by postViewModel.loggedInUid.collectAsStateWithLifecycle()
+
+    // Once a post is shared, leaves for the feed, where it shows at the top.
+    val justShared = postViewModel.justShared
+    LaunchedEffect(justShared) {
+        if (justShared) {
+            postViewModel.sharedPostShown()
+            onPosted()
+        }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         TweeterTopBar()

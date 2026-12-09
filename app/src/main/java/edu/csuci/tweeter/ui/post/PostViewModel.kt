@@ -109,6 +109,18 @@ class PostViewModel(
         private set
 
     /**
+     * Whether a post was just shared and the screen should leave for the feed, until the screen
+     * calls [sharedPostShown]. Not saved, so a restored screen doesn't leave again.
+     */
+    var justShared by mutableStateOf(false)
+        private set
+
+    /** Stops [justShared] asking the screen to leave, once it has. */
+    fun sharedPostShown() {
+        justShared = false
+    }
+
+    /**
      * The URI of the photo to share: a `content://` URI on the phone, or null until the user
      * takes or chooses one, and again once it is shared.
      */
@@ -357,6 +369,7 @@ class PostViewModel(
         latestShareStatus = ShareStatus.Idle
         changeMessage(CameraMessage.POST_SHARED)
         forgetPhoto()
+        justShared = true
     }
 
     private fun newPost(

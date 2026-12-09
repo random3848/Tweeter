@@ -718,6 +718,30 @@ class PostViewModelTest {
     }
 
     @Test
+    fun uploadPhoto_shared_isJustSharedUntilShown() {
+        val viewModel = createViewModel(photoRepository = UploadingPhotoRepository())
+        takeCameraPhoto(viewModel)
+        viewModel.pickLocation(PICKED_POINT)
+
+        viewModel.uploadPhoto(caption = "", animalType = "", confidence = null)
+        assertTrue(viewModel.justShared)
+
+        viewModel.sharedPostShown()
+        assertFalse(viewModel.justShared)
+    }
+
+    @Test
+    fun uploadPhoto_uploadFails_isNotJustShared() {
+        val viewModel = createViewModel(photoRepository = FailingPhotoRepository())
+        viewModel.choosePhoto(CAMERA_ROLL_URI)
+        viewModel.pickLocation(PICKED_POINT)
+
+        viewModel.uploadPhoto(caption = "", animalType = "", confidence = null)
+
+        assertFalse(viewModel.justShared)
+    }
+
+    @Test
     fun uploadPhoto_shared_addsPostAtLocation() {
         val viewModel = createViewModel(photoRepository = UploadingPhotoRepository())
         viewModel.choosePhoto(CAMERA_ROLL_URI)
