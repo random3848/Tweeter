@@ -13,20 +13,61 @@ Layout:
   from then on, so that Map shows it at once.
 - `app/src/main/java/edu/csuci/tweeter/data/`: the models (`Post`, `UserProfile`) and the
   repositories screens use through interfaces (`PostRepository`, `ProfileRepository`,
-  `AccountRepository`, `PhotoRepository`, `AnimalRepository`, `LikeRepository`). `AppContainer`
-  (owned by `TweeterApplication`) creates one Firebase implementation of each, except
-  `AnimalRepository`, which is the in-memory `FakeAnimalRepository` until the iNaturalist one is
-  built. A user's likes are documents under `users/{uid}/likes`, saved in one batch with the post's
-  `likeCount`, which the rules check against each other. Screens read posts as one `PostTable`, a
+  `AccountRepository`, `PhotoRepository`, `AnimalRepository`, `LikeRepository`,
+  `VoteRepository`, `BookmarkRepository`). `AppContainer` (owned by `TweeterApplication`) creates
+  one Firebase implementation of each, except `AnimalRepository`, which is
+  `INaturalistAnimalRepository`: it asks iNaturalist's API for animals by their common names,
+  which is what posts store (`animalType`), and for what an animal's page shows (`Animal`). A
+  user's likes are documents under `users/{uid}/likes`, saved in one batch with the post's
+  `likeCount`, which the rules check against each other. Votes on what animal a post shows work
+  the same way: one per user under `users/{uid}/votes`, saved with the post's `voteCounts` (see
+  `docs/animal-identification/README.md`). The posts a user saved are empty documents under
+  `users/{uid}/bookmarks`, which only they can read. Whether the user liked or saved a post
+  depends on who is looking, so screens hold those posts' IDs as sets, not `PostTable` columns.
+  Screens read posts as one `PostTable`, a
   structure of arrays with one array per `Post` field that a screen shows, and keep rows of it
   (`Int` indices) rather than `Post` objects; something that can outlive its table, such as a map
-  pin, keeps the post's ID instead. `PostDocument` and `ProfileDocument` map the models to
-  Firestore fields, and a field added to `PostDocument` also goes into the `hasOnly` list in
-  `firestore.rules`, and into a `PostTable` column once a screen shows it. `FakePostRepository` is
-  an in-memory `PostRepository` for tests and for working offline.
+  pin, keeps the post's ID instead. Posts and comments store only their author's ID
+  (`authorUid`), never a copy of the author's name or photo, so a user who renames themselves
+  shows the new name on everything they shared: the app's `PostRepository` is a
+  `ProfileJoiningPostRepository` around the Firestore one, which fills in each post's author name,
+  initials and photo (`PostTable.withAuthors`) from every profile, once each time the posts or a
+  profile changes, and comments name their authors from the profiles the same way.
+  `PostDocument` and `ProfileDocument` map the models to Firestore fields, and a field added to
+  `PostDocument` also goes into the `hasOnly` list in `firestore.rules`, and into a `PostTable`
+  column once a screen shows it. `FakePostRepository` is an in-memory `PostRepository` for tests
+  and for working offline.
 - `app/src/main/java/edu/csuci/tweeter/location/`: finding where a photo was taken
   (`PhotoLocator`, from its EXIF tags or the device) and removing its location tags before upload
-  (`LocationTagRemover`).
+  (`LocationTagRemover`). `DeviceLocationProvider` (one in `AppContainer`) saves each fix it gets
+  in `LastLocationStore` as where the device last was, as its functions' names say:
+  `getAndSaveCurrentFix` (a fresh GPS fix, for photos and the location picker) and
+  `saveRoughLocation` (a recent or low-power location, for notifications).
+- `app/src/main/java/edu/csuci/tweeter/notification/`: notifications about posts, with no server.
+  WorkManager runs each kind of check (a `PostCheck`) every so often, also while the app is
+  closed, through its own `PostCheckWorker` subclass. A check looks posts up with `PostLookup` (in
+  `data/`), which returns every post a lookup matches however many there are (Firestore's in
+  pages), chooses which to notify of with plain logic, and shows them through `PostNotifier`,
+  each kind in its own `PostChannel`, which users turn off in the system's settings for the app;
+  the app creates every channel when it starts, and a check whose channel is off looks nothing up.
+  Each check remembers the posts it notified each user of in a `NotifiedPostStore`. Checks go by
+  the server's times, never the device's, whose clock may be wrong. `RareAnimalCheck` (every 15
+  minutes) looks at the posts the server received since the time in its `LastCheckStore`, less a
+  short settle window, skips those it notified of before it counts any animal's posts, and chooses
+  with `NearbyRareAnimalSelector` (with `AnimalRarity` in `data/`). `PopularPostCheck` (hourly)
+  reads every post with as many likes as `PopularPostSelector` calls popular, however old (the
+  like count's single-field index serves that; the repo deploys no composite indexes), since
+  posts become popular after they are shared. The selector then chooses on the device among those
+  received within days of the server's newest, and the check forgets the posts it notified of
+  once they are too old to choose again. A first check, for a user or after they turn the channel
+  or notifications back on, notifies of nothing: like `RareAnimalCheck`'s, it counts what is there
+  already as notified of, and keeps when it ran for each user in a `LastCheckStore`. Tapping a
+  notification opens the post in Feed through `AppContainer.showInFeedRequest`.
+  A new kind adds a channel, a check with its own name, and a worker that `PostCheckWorkerFactory`
+  creates and `AppContainer.schedulePostChecks()` schedules. Feed asks a logged-in user once for
+  permission to notify them (`ui/notification/`), for every kind, and saves roughly where the
+  device is each time it opens. The `saved_numbers` file these remember things in is left out of
+  backups (`res/xml/`), since a restore doesn't bring back the permission.
 - `app/src/main/java/edu/csuci/tweeter/ui/camera/`: the photo the post and profile screens let the
   user choose, `ChosenPhoto`, and taking it with the camera app: `CameraCapture`, held by the
   screen's ViewModel, which exposes it as `CameraControls`, and `CameraOpener`, which the screen
@@ -35,8 +76,9 @@ Layout:
 - `app/src/main/java/edu/csuci/tweeter/ui/theme/`: colors, Manrope typography and the Material 3
   theme, taken from the designs. Screens use `MaterialTheme.colorScheme` and
   `MaterialTheme.typography` instead of hard-coded colors and text sizes.
-- `app/src/test/`: JVM unit tests, in the same packages as the code they test. There are no
-  instrumented tests (`app/src/androidTest`) yet.
+- `app/src/test/`: JVM unit tests, in the same packages as the code they test.
+  `app/src/androidTest/` holds the instrumented tests: so far, learning tests of iNaturalist's API,
+  which need the network.
 - `app/google-services.json`: the Firebase config the build needs, committed even though
   `.gitignore` lists it. `firestore.rules` and `storage.rules`: the Firebase security rules.
 - `ktlint-rules/`: this repo's ktlint rules (see Lint below). Not part of the app.
@@ -454,7 +496,15 @@ Threads:
 Startup:
 - The first frame waits for everything its composition touches. A library whose first use is slow
   (Firebase, MapLibre) is started from `AppContainer.prepareFirstScreens()` on background threads,
-  and something not on screen at launch, like the map, isn't composed until it's needed.
+  which `MainActivity.onCreate` calls, not `Application.onCreate`, since WorkManager also starts
+  the process for checks that show no screen. Something not on screen at launch, like the map,
+  isn't composed until it's needed.
+- A screen starts reading only after its first frame is drawn, when it first collects its
+  ViewModel's state. So when the app starts afresh, `MainActivity` calls
+  `AppContainer.startReadingPostsForFeed()`, which starts the post table's listener and keeps it
+  collected for 30 s (`FIRST_SCREEN_HOLD_MILLIS`), longer than Feed's first frame takes: Feed finds
+  the posts read, and if nothing collects them by then the listener stops, as it does when a
+  screen stops collecting.
 
 Drawing:
 - Keep the GPU paths on: Compose draws with hardware acceleration, Coil decodes photos off the

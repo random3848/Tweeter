@@ -8,11 +8,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /**
- * A [CommentRepository] in memory for tests, holding every post's comments in the order they were
- * added. Its IDs are the comment's position in its post, so tests can predict them.
+ * A [CommentRepository] in memory for tests.
+ *
+ * Each post's comment IDs increase from zero and are not reused after deletion.
  */
 class FakeCommentRepository : CommentRepository {
     private val commentsByPost = MutableStateFlow<Map<String, List<Comment>>>(emptyMap())
+    private val nextIdByPost = mutableMapOf<String, Long>()
 
     /** Whether adding a comment fails, as when the server rejects it. */
     var failsToAdd = false
@@ -20,26 +22,49 @@ class FakeCommentRepository : CommentRepository {
     /** Whether reading comments fails, as when the rules refuse it. Set before reading. */
     var failsToRead = false
 
+    /** Whether deleting a comment fails, as when the server rejects it. */
+    var failsToDelete = false
+
     override fun getComments(postId: String): Flow<List<Comment>> = if (failsToRead) {
         flow { throw CommentException(IllegalStateException("The server refused the read")) }
     } else {
         commentsByPost.map { it[postId].orEmpty() }
     }
 
-    override suspend fun addComment(postId: String, author: UserProfile, text: String) {
+    override suspend fun addComment(postId: String, authorUid: String, text: String) {
         if (failsToAdd) {
             throw CommentException(IllegalStateException("The server rejected the comment"))
         }
+
+        val commentId = synchronized(nextIdByPost) {
+            val nextId = nextIdByPost[postId] ?: 0L
+            nextIdByPost[postId] = nextId + 1L
+            nextId.toString()
+        }
+
+        val comment = Comment(
+            id = commentId,
+            authorUid = authorUid,
+            text = text,
+            timestamp = Instant.EPOCH
+        )
+
         commentsByPost.update { byPost ->
             val comments = byPost[postId].orEmpty()
-            val comment = Comment(
-                id = comments.size.toString(),
-                authorUid = author.uid,
-                username = author.displayName,
-                text = text,
-                timestamp = Instant.EPOCH
-            )
             byPost + (postId to comments + comment)
+        }
+    }
+
+    override suspend fun deleteComment(postId: String, commentId: String) {
+        if (failsToDelete) {
+            throw CommentException(
+                IllegalStateException("The server rejected the deletion")
+            )
+        }
+
+        commentsByPost.update { byPost ->
+            val comments = byPost[postId] ?: return@update byPost
+            byPost + (postId to comments.filterNot { it.id == commentId })
         }
     }
 }

@@ -15,19 +15,25 @@ object ProfileRoute
  * @param onLogIn Opens the login form.
  * @param onCreateAccount Opens the registration form.
  * @param onEditProfile Opens Edit profile.
+ * @param onOpenSavedPosts Opens the posts the user saved.
+ * @param onOpenSettings Opens the viewer's account settings.
  */
 fun NavGraphBuilder.addProfileScreen(
     onBack: () -> Unit,
     onLogIn: () -> Unit,
     onCreateAccount: () -> Unit,
-    onEditProfile: () -> Unit
+    onEditProfile: () -> Unit,
+    onOpenSavedPosts: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     opaqueComposable<ProfileRoute> {
         ProfileScreen(
             onBack = onBack,
             onLogIn = onLogIn,
             onCreateAccount = onCreateAccount,
-            onEditProfile = onEditProfile
+            onEditProfile = onEditProfile,
+            onOpenSavedPosts = onOpenSavedPosts,
+            onOpenSettings = onOpenSettings
         )
     }
 }

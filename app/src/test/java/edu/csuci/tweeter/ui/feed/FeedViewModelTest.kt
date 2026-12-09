@@ -3,21 +3,37 @@
 package edu.csuci.tweeter.ui.feed
 
 import edu.csuci.tweeter.data.AccountRepository
+import edu.csuci.tweeter.data.AnimalSuggestion
+import edu.csuci.tweeter.data.AnimalVote
+import edu.csuci.tweeter.data.BookmarkRepository
 import edu.csuci.tweeter.data.FakeAccountRepository
+import edu.csuci.tweeter.data.FakeBookmarkRepository
 import edu.csuci.tweeter.data.FakeFollowRepository
 import edu.csuci.tweeter.data.FakeLikeRepository
+import edu.csuci.tweeter.data.FakePostLookup
 import edu.csuci.tweeter.data.FakePostRepository
+import edu.csuci.tweeter.data.FakeVoteRepository
 import edu.csuci.tweeter.data.FollowRepository
 import edu.csuci.tweeter.data.LikeRepository
+import edu.csuci.tweeter.data.ListenerBookmarkRepository
 import edu.csuci.tweeter.data.PhotoRepository
 import edu.csuci.tweeter.data.Post
+import edu.csuci.tweeter.data.PostBallot
+import edu.csuci.tweeter.data.PostCategory
 import edu.csuci.tweeter.data.PostDeleter
+import edu.csuci.tweeter.data.PostLookup
+import edu.csuci.tweeter.data.PostLookupException
 import edu.csuci.tweeter.data.PostRepository
 import edu.csuci.tweeter.data.PostTable
 import edu.csuci.tweeter.data.SAMPLE_POSTS
+import edu.csuci.tweeter.data.UnsavableBookmarkRepository
 import edu.csuci.tweeter.data.UnsavableLikeRepository
+import edu.csuci.tweeter.data.VoteRepository
 import edu.csuci.tweeter.data.assertSamePosts
+import edu.csuci.tweeter.location.GeoPoint
+import edu.csuci.tweeter.location.RoughLocationSource
 import edu.csuci.tweeter.ui.navigation.ShowPostRequest
+import edu.csuci.tweeter.ui.voting.PostVoter
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -55,11 +71,15 @@ private const val USER_UID = "maya"
 private const val NEW_UNLIKED_ID = "new-unliked"
 private const val RECENT_LIKED_ID = "recent-liked"
 private const val OLD_POPULAR_ID = "old-popular"
-private const val FRIEND_UID = "jordan"
-private const val FOLLOWED_UID = "sam"
-private const val FRIENDS_NEWER_POST_ID = "friends-newer"
-private const val FRIENDS_OLDER_POST_ID = "friends-older"
-private const val FOLLOWED_POST_ID = "followed"
+private const val FOLLOWED_UID = "jordan"
+private const val FOLLOWER_UID = "sam"
+private const val FOLLOWED_NEWER_POST_ID = "followed-newer"
+private const val FOLLOWED_OLDER_POST_ID = "followed-older"
+private const val FOLLOWER_POST_ID = "follower"
+private const val DELETED_POST_ID = "deleted"
+private const val POSSUM = "Possum"
+private const val MAMMALIA = "Mammalia"
+private const val VOTE_ROUND = 0
 
 class FeedViewModelTest {
     private val showInFeedRequest = ShowPostRequest()
@@ -67,6 +87,19 @@ class FeedViewModelTest {
     private val likedPostId = SAMPLE_POSTS[0].id
     private val unlikedPostId = SAMPLE_POSTS[1].id
     private val clock = Clock.fixed(Instant.now(), ZoneOffset.UTC)
+    private val possum = AnimalSuggestion(POSSUM, MAMMALIA)
+    private val campus = GeoPoint(34.1626, -119.0434)
+    private val laCityHall = GeoPoint(34.0537, -118.2428)
+    private val nearPost = SAMPLE_POSTS[0].copy(
+        id = "near",
+        latitude = campus.latitude,
+        longitude = campus.longitude
+    )
+    private val farPost = SAMPLE_POSTS[1].copy(
+        id = "far",
+        latitude = laCityHall.latitude,
+        longitude = laCityHall.longitude
+    )
 
     // Newest first, as the repository gives them: each order puts them differently.
     private val rankedPosts = listOf(
@@ -123,6 +156,144 @@ class FeedViewModelTest {
     }
 
     @Test
+    fun applyFilters_filtersPostsByCategory() = runTest {
+        val birdPost = SAMPLE_POSTS[0].copy(
+            id = "bird",
+            animalType = "Bald Eagle",
+            iconicTaxonName = "Aves"
+        )
+        val ungroupedPost = SAMPLE_POSTS[1].copy(
+            id = "ungrouped",
+            iconicTaxonName = ""
+        )
+        val repository = FakePostRepository(listOf(birdPost, ungroupedPost))
+        val viewModel = collectedFeedViewModel(repository)
+
+        viewModel.applyFilters(setOf(PostCategory.BIRDS), DistanceFilter.ANYWHERE)
+
+        assertEquals(listOf("bird"), viewModel.uiState.value.shownPostIds())
+    }
+
+    @Test
+    fun applyFilters_preservesCommentCount() = runTest {
+        val birdPost = SAMPLE_POSTS[0].copy(
+            id = "bird",
+            animalType = "Bald Eagle",
+            commentCount = 5,
+            iconicTaxonName = "Aves"
+        )
+        val repository = FakePostRepository(listOf(birdPost))
+        val viewModel = collectedFeedViewModel(repository)
+
+        viewModel.applyFilters(setOf(PostCategory.BIRDS), DistanceFilter.ANYWHERE)
+
+        assertEquals(
+            5,
+            viewModel.uiState.value.posts.commentCount(viewModel.uiState.value.listedPosts.rows[0])
+        )
+    }
+
+    @Test
+    fun distanceFilter_withoutLocation_keepsAllPosts() = runTest {
+        val repository = FakePostRepository(listOf(nearPost, farPost))
+        val viewModel = collectedFeedViewModel(
+            repository = repository,
+            roughLocationSource = RoughLocationSource { null }
+        )
+
+        viewModel.applyFilters(emptySet(), DistanceFilter.FIVE_MILES)
+
+        assertEquals(2, viewModel.uiState.value.listedPosts.rows.size)
+    }
+
+    @Test
+    fun distanceFilter_withLocation_keepsOnlyNearbyPosts() = runTest {
+        val viewModel = collectedFeedViewModel(
+            repository = FakePostRepository(listOf(nearPost, farPost)),
+            roughLocationSource = RoughLocationSource { campus }
+        )
+
+        viewModel.refreshLocation()
+        viewModel.applyFilters(emptySet(), DistanceFilter.FIVE_MILES)
+
+        assertEquals(listOf(nearPost.id), viewModel.uiState.value.shownPostIds())
+    }
+
+    @Test
+    fun refreshLocation_locationFound_letsDistanceFilterBeUsed() = runTest {
+        val viewModel = collectedFeedViewModel(
+            roughLocationSource = RoughLocationSource { campus }
+        )
+
+        viewModel.refreshLocation()
+
+        assertTrue(viewModel.uiState.value.canFilterByDistance)
+    }
+
+    @Test
+    fun refreshLocation_noLocationFound_isNotReadingAndCannotFilterByDistance() = runTest {
+        val viewModel = collectedFeedViewModel(
+            roughLocationSource = RoughLocationSource { null }
+        )
+
+        viewModel.refreshLocation()
+
+        val uiState = viewModel.uiState.value
+        assertFalse(uiState.isReadingLocation)
+        assertFalse(uiState.canFilterByDistance)
+    }
+
+    @Test
+    fun refreshLocation_whileReading_isReadingLocation() = runTest {
+        val location = CompletableDeferred<GeoPoint?>()
+        val viewModel = collectedFeedViewModel(
+            roughLocationSource = RoughLocationSource { location.await() }
+        )
+
+        viewModel.refreshLocation()
+
+        assertTrue(viewModel.uiState.value.isReadingLocation)
+    }
+
+    @Test
+    fun showInFeedRequest_postHiddenByFilter_clearsFiltersAndShowsPost() = runTest {
+        val birdPost = SAMPLE_POSTS[0].copy(id = "bird", iconicTaxonName = "Aves")
+        val mammalPost = SAMPLE_POSTS[1].copy(id = "mammal", iconicTaxonName = "Mammalia")
+        val repository = FakePostRepository(listOf(birdPost, mammalPost))
+        val viewModel = collectedFeedViewModel(
+            repository = repository,
+            roughLocationSource = RoughLocationSource { null }
+        )
+
+        viewModel.applyFilters(setOf(PostCategory.BIRDS), DistanceFilter.ANYWHERE)
+        showInFeedRequest.send("mammal")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(0, viewModel.uiState.value.filterState.activeCount)
+        assertEquals("mammal", viewModel.uiState.value.postIdToShow())
+    }
+
+    @Test
+    fun clearFilters_resetsPosts() = runTest {
+        val birdPost = SAMPLE_POSTS[0].copy(
+            id = "bird",
+            animalType = "Bald Eagle",
+            iconicTaxonName = "Aves"
+        )
+        val ungroupedPost = SAMPLE_POSTS[1].copy(
+            id = "ungrouped",
+            iconicTaxonName = ""
+        )
+        val repository = FakePostRepository(listOf(birdPost, ungroupedPost))
+        val viewModel = collectedFeedViewModel(repository)
+
+        viewModel.applyFilters(setOf(PostCategory.BIRDS), DistanceFilter.ANYWHERE)
+        viewModel.clearFilters()
+
+        assertEquals(2, viewModel.uiState.value.listedPosts.rows.size)
+    }
+
+    @Test
     fun uiState_postAskedToShow_hasItsPosition() = runTest {
         val viewModel = collectedFeedViewModel()
         val post = SAMPLE_POSTS[1]
@@ -135,14 +306,50 @@ class FeedViewModelTest {
     @Test
     fun uiState_postAskedToShowNotLoadedYet_hasItsPositionOnceItArrives() = runTest {
         val repository = FakePostRepository()
-        val viewModel = collectedFeedViewModel(repository)
+        val newPost = SAMPLE_POSTS.first().copy(id = NEW_POST_ID, timestamp = Instant.now())
+        val viewModel =
+            collectedFeedViewModel(repository, postLookup = FakePostLookup(listOf(newPost)))
         showInFeedRequest.send(NEW_POST_ID)
         val positionBeforePostArrives = viewModel.uiState.value.positionToShow
 
-        repository.addPost(SAMPLE_POSTS.first().copy(id = NEW_POST_ID, timestamp = Instant.now()))
+        repository.addPost(newPost)
 
         assertNull(positionBeforePostArrives)
         assertEquals(0, viewModel.uiState.value.positionToShow)
+    }
+
+    @Test
+    fun uiState_postAskedToShowDeleted_dropsRequest() = runTest {
+        collectedFeedViewModel(postLookup = FakePostLookup(SAMPLE_POSTS))
+
+        showInFeedRequest.send(DELETED_POST_ID)
+
+        assertNull(showInFeedRequest.postId.value)
+    }
+
+    @Test
+    fun uiState_postAskedToShowDeletedBeforeShown_dropsRequest() = runTest {
+        val repository = FakePostRepository()
+        val postLookup = FakePostLookup(SAMPLE_POSTS)
+        collectedFeedViewModel(repository, postLookup = postLookup)
+        val post = SAMPLE_POSTS[1]
+        showInFeedRequest.send(post.id)
+
+        postLookup.posts = SAMPLE_POSTS - post
+        repository.deletePost(post.id)
+
+        assertNull(showInFeedRequest.postId.value)
+    }
+
+    @Test
+    fun uiState_postAskedToShowNotLoadedWhileServerUnreachable_keepsRequest() = runTest {
+        val postLookup = FakePostLookup()
+        postLookup.failure = PostLookupException(IllegalStateException("Offline"))
+        collectedFeedViewModel(postLookup = postLookup)
+
+        showInFeedRequest.send(NEW_POST_ID)
+
+        assertEquals(NEW_POST_ID, showInFeedRequest.postId.value)
     }
 
     @Test
@@ -233,85 +440,85 @@ class FeedViewModelTest {
     }
 
     @Test
-    fun uiState_loggedIn_offersFriends() = runTest {
+    fun uiState_loggedIn_offersFollowing() = runTest {
         val viewModel = collectedFeedViewModel()
 
-        assertTrue(FeedChoice.FRIENDS in viewModel.uiState.value.offeredChoices)
+        assertTrue(FeedChoice.FOLLOWING in viewModel.uiState.value.offeredChoices)
     }
 
     @Test
-    fun uiState_guest_doesNotOfferFriends() = runTest {
+    fun uiState_guest_doesNotOfferFollowing() = runTest {
         val viewModel =
             collectedFeedViewModel(account = FakeAccountRepository(initialUid = null))
 
-        assertFalse(FeedChoice.FRIENDS in viewModel.uiState.value.offeredChoices)
+        assertFalse(FeedChoice.FOLLOWING in viewModel.uiState.value.offeredChoices)
     }
 
     @Test
-    fun choose_friends_showsMutualFollowsPostsNewestFirst() = runTest {
+    fun choose_following_showsFollowedUsersPostsNewestFirst() = runTest {
         val viewModel = collectedFeedViewModel(
-            FakePostRepository(postsByFriendAndOthers),
+            FakePostRepository(postsByFollowedAndOthers),
             follows = followsOfUser()
         )
 
-        viewModel.choose(FeedChoice.FRIENDS)
+        viewModel.choose(FeedChoice.FOLLOWING)
 
         assertEquals(
-            listOf(FRIENDS_NEWER_POST_ID, FRIENDS_OLDER_POST_ID),
+            listOf(FOLLOWED_NEWER_POST_ID, FOLLOWED_OLDER_POST_ID),
             viewModel.uiState.value.shownPostIds()
         )
     }
 
     @Test
-    fun choose_friendsWhileTheyAreRead_isLoadingFriends() = runTest {
+    fun choose_followingWhileReadingWhoUserFollows_isLoadingFollowed() = runTest {
         val follows = followsOfUser()
         follows.readsAnswered = CompletableDeferred()
         val viewModel = collectedFeedViewModel(follows = follows)
 
-        viewModel.choose(FeedChoice.FRIENDS)
+        viewModel.choose(FeedChoice.FOLLOWING)
 
-        assertEquals(FeedAuthors.LoadingFriends, viewModel.uiState.value.authors)
+        assertEquals(FeedAuthors.LoadingFollowed, viewModel.uiState.value.authors)
     }
 
     @Test
-    fun choose_friendsWhoCannotBeRead_isUnknownFriends() = runTest {
+    fun choose_followingWhenWhoUserFollowsCannotBeRead_isUnknownFollowed() = runTest {
         val follows = followsOfUser()
         follows.failsReads = true
         val viewModel = collectedFeedViewModel(follows = follows)
 
-        viewModel.choose(FeedChoice.FRIENDS)
+        viewModel.choose(FeedChoice.FOLLOWING)
 
-        assertEquals(FeedAuthors.UnknownFriends, viewModel.uiState.value.authors)
+        assertEquals(FeedAuthors.UnknownFollowed, viewModel.uiState.value.authors)
     }
 
     @Test
-    fun retryFriends_afterReadFailed_showsFriendsPosts() = runTest {
+    fun retryFollowed_afterReadFailed_showsFollowedUsersPosts() = runTest {
         val follows = followsOfUser()
         follows.failsReads = true
         val viewModel =
-            collectedFeedViewModel(FakePostRepository(postsByFriendAndOthers), follows = follows)
-        viewModel.choose(FeedChoice.FRIENDS)
+            collectedFeedViewModel(FakePostRepository(postsByFollowedAndOthers), follows = follows)
+        viewModel.choose(FeedChoice.FOLLOWING)
 
         follows.failsReads = false
-        viewModel.retryFriends()
+        viewModel.retryFollowed()
 
         assertEquals(
-            listOf(FRIENDS_NEWER_POST_ID, FRIENDS_OLDER_POST_ID),
+            listOf(FOLLOWED_NEWER_POST_ID, FOLLOWED_OLDER_POST_ID),
             viewModel.uiState.value.shownPostIds()
         )
     }
 
     @Test
-    fun uiState_newFriendOnFriends_showsTheirPosts() = runTest {
+    fun uiState_userFollowsSomeoneOnFollowing_showsTheirPosts() = runTest {
         val follows = followsOfUser()
         val viewModel =
-            collectedFeedViewModel(FakePostRepository(postsByFriendAndOthers), follows = follows)
-        viewModel.choose(FeedChoice.FRIENDS)
+            collectedFeedViewModel(FakePostRepository(postsByFollowedAndOthers), follows = follows)
+        viewModel.choose(FeedChoice.FOLLOWING)
 
-        follows.addFollow(FOLLOWED_UID, USER_UID)
+        follows.addFollow(USER_UID, FOLLOWER_UID)
 
         assertEquals(
-            listOf(FRIENDS_NEWER_POST_ID, FOLLOWED_POST_ID, FRIENDS_OLDER_POST_ID),
+            listOf(FOLLOWED_NEWER_POST_ID, FOLLOWER_POST_ID, FOLLOWED_OLDER_POST_ID),
             viewModel.uiState.value.shownPostIds()
         )
     }
@@ -332,56 +539,100 @@ class FeedViewModelTest {
     }
 
     @Test
-    fun choose_friends_readsThemOnce() = runTest {
+    fun choose_following_readsWhoUserFollowsOnce() = runTest {
         val follows = followsOfUser()
         val viewModel = collectedFeedViewModel(follows = follows)
 
-        viewModel.choose(FeedChoice.FRIENDS)
+        viewModel.choose(FeedChoice.FOLLOWING)
 
-        // One listener on the user's followers, and one on whether the user follows back their
-        // one follower.
-        assertEquals(2, follows.openReadCount)
+        assertEquals(1, follows.openReadCount)
     }
 
     @Test
-    fun uiState_otherUserLogsInAfterFriendsWereChosen_startsOnBest() = runTest {
+    fun uiState_otherUserLogsInAfterFollowingWasChosen_startsOnBest() = runTest {
         val account = FakeAccountRepository(USER_UID)
         val viewModel = collectedFeedViewModel(account = account, follows = followsOfUser())
-        viewModel.choose(FeedChoice.FRIENDS)
+        viewModel.choose(FeedChoice.FOLLOWING)
 
-        account.logInAs(FRIEND_UID)
+        account.logInAs(FOLLOWED_UID)
 
         assertEquals(FeedChoice.BEST, viewModel.uiState.value.choice)
     }
 
     @Test
-    fun uiState_logOutOnFriends_showsBestOfEveryone() = runTest {
+    fun uiState_logOutOnFollowing_showsBestOfEveryone() = runTest {
         val account = FakeAccountRepository(USER_UID)
         val viewModel = collectedFeedViewModel(
-            FakePostRepository(postsByFriendAndOthers),
+            FakePostRepository(postsByFollowedAndOthers),
             account = account,
             follows = followsOfUser()
         )
-        viewModel.choose(FeedChoice.FRIENDS)
+        viewModel.choose(FeedChoice.FOLLOWING)
 
         account.logOut()
 
         val uiState = viewModel.uiState.value
         assertEquals(FeedChoice.BEST, uiState.choice)
-        assertEquals(postsByFriendAndOthers.size, uiState.listedPosts.rows.size)
+        assertEquals(postsByFollowedAndOthers.size, uiState.listedPosts.rows.size)
     }
 
     @Test
-    fun uiState_postAskedToShowNotAmongFriends_hasNoPosition() = runTest {
+    fun uiState_postAskedToShowNotAmongFollowed_showsItAmongEveryonesNewestFirst() = runTest {
         val viewModel = collectedFeedViewModel(
-            FakePostRepository(postsByFriendAndOthers),
+            FakePostRepository(postsByFollowedAndOthers),
             follows = followsOfUser()
         )
-        viewModel.choose(FeedChoice.FRIENDS)
+        viewModel.choose(FeedChoice.FOLLOWING)
 
-        showInFeedRequest.send(FOLLOWED_POST_ID)
+        showInFeedRequest.send(FOLLOWER_POST_ID)
+
+        val uiState = viewModel.uiState.value
+        assertEquals(FeedChoice.NEWEST, uiState.choice)
+        assertEquals(FOLLOWER_POST_ID, uiState.postIdToShow())
+    }
+
+    @Test
+    fun choose_bestAfterPostNotAmongFollowedWasShown_doesNotShowItAgain() = runTest {
+        val viewModel = collectedFeedViewModel(
+            FakePostRepository(postsByFollowedAndOthers),
+            follows = followsOfUser()
+        )
+        viewModel.choose(FeedChoice.FOLLOWING)
+        showInFeedRequest.send(FOLLOWER_POST_ID)
+        viewModel.scrollToPostToShow()
+
+        viewModel.choose(FeedChoice.BEST)
 
         assertNull(viewModel.uiState.value.positionToShow)
+    }
+
+    @Test
+    fun uiState_postAskedToShowWhileFollowedAreRead_waitsForThem() = runTest {
+        val follows = followsOfUser()
+        follows.readsAnswered = CompletableDeferred()
+        val viewModel =
+            collectedFeedViewModel(FakePostRepository(postsByFollowedAndOthers), follows = follows)
+        viewModel.choose(FeedChoice.FOLLOWING)
+        showInFeedRequest.send(FOLLOWED_OLDER_POST_ID)
+
+        follows.readsAnswered?.complete(Unit)
+
+        val uiState = viewModel.uiState.value
+        assertEquals(FeedChoice.FOLLOWING, uiState.choice)
+        assertEquals(FOLLOWED_OLDER_POST_ID, uiState.postIdToShow())
+    }
+
+    @Test
+    fun uiState_postAskedToShowWhenFollowedCannotBeRead_showsItAmongEveryones() = runTest {
+        val follows = followsOfUser()
+        follows.failsReads = true
+        val viewModel =
+            collectedFeedViewModel(FakePostRepository(postsByFollowedAndOthers), follows = follows)
+        viewModel.choose(FeedChoice.FOLLOWING)
+
+        showInFeedRequest.send(FOLLOWED_OLDER_POST_ID)
+
+        assertEquals(FOLLOWED_OLDER_POST_ID, viewModel.uiState.value.postIdToShow())
     }
 
     @Test
@@ -402,17 +653,17 @@ class FeedViewModelTest {
     }
 
     @Test
-    fun uiState_userLoggedIn_canLike() = runTest {
+    fun uiState_userLoggedIn_isLoggedIn() = runTest {
         val viewModel = collectedFeedViewModel(account = FakeAccountRepository(USER_UID))
 
-        assertTrue(viewModel.uiState.value.canLike)
+        assertTrue(viewModel.uiState.value.isLoggedIn)
     }
 
     @Test
-    fun uiState_guest_cannotLike() = runTest {
+    fun uiState_guest_isNotLoggedIn() = runTest {
         val viewModel = collectedFeedViewModel(account = FakeAccountRepository(initialUid = null))
 
-        assertFalse(viewModel.uiState.value.canLike)
+        assertFalse(viewModel.uiState.value.isLoggedIn)
     }
 
     @Test
@@ -440,6 +691,62 @@ class FeedViewModelTest {
         viewModel.toggleLike(unlikedPostId)
 
         assertEquals(emptySet<String>(), viewModel.uiState.value.likedPostIds)
+    }
+
+    @Test
+    fun uiState_holdsPostsUserSaved() = runTest {
+        val viewModel =
+            collectedFeedViewModel(bookmarks = FakeBookmarkRepository(setOf(likedPostId)))
+
+        assertEquals(setOf(likedPostId), viewModel.uiState.value.bookmarkedPostIds)
+    }
+
+    @Test
+    fun uiState_bookmarksNeverRead_listsPosts() = runTest {
+        val viewModel = collectedFeedViewModel(bookmarks = ListenerBookmarkRepository())
+
+        val uiState = viewModel.uiState.value
+
+        assertFalse(uiState.isLoading)
+        assertSamePosts(PostTable.of(SAMPLE_POSTS), uiState.posts)
+    }
+
+    @Test
+    fun uiState_bookmarksReadAfterPosts_holdsPostsUserSaved() = runTest {
+        val bookmarks = ListenerBookmarkRepository()
+        val viewModel = collectedFeedViewModel(bookmarks = bookmarks)
+
+        bookmarks.deliver(setOf(likedPostId))
+
+        assertEquals(setOf(likedPostId), viewModel.uiState.value.bookmarkedPostIds)
+    }
+
+    @Test
+    fun toggleBookmark_postNotSaved_savesIt() = runTest {
+        val viewModel = collectedFeedViewModel()
+
+        viewModel.toggleBookmark(unlikedPostId)
+
+        assertEquals(setOf(unlikedPostId), viewModel.uiState.value.bookmarkedPostIds)
+    }
+
+    @Test
+    fun toggleBookmark_savedPost_unsavesIt() = runTest {
+        val viewModel =
+            collectedFeedViewModel(bookmarks = FakeBookmarkRepository(setOf(likedPostId)))
+
+        viewModel.toggleBookmark(likedPostId)
+
+        assertEquals(emptySet<String>(), viewModel.uiState.value.bookmarkedPostIds)
+    }
+
+    @Test
+    fun toggleBookmark_bookmarkNotSaved_keepsPostUnsaved() = runTest {
+        val viewModel = collectedFeedViewModel(bookmarks = UnsavableBookmarkRepository())
+
+        viewModel.toggleBookmark(unlikedPostId)
+
+        assertEquals(emptySet<String>(), viewModel.uiState.value.bookmarkedPostIds)
     }
 
     @Test
@@ -474,15 +781,52 @@ class FeedViewModelTest {
         assertSamePosts(PostTable.of(SAMPLE_POSTS), viewModel.uiState.value.posts)
     }
 
+    @Test
+    fun userVotes_holdsUsersVotes() = runTest {
+        val vote = AnimalVote(POSSUM, VOTE_ROUND)
+        val votes = FakeVoteRepository(initialVotes = mapOf(likedPostId to vote))
+
+        val viewModel = feedViewModelFollowingVotes(votes)
+
+        assertEquals(mapOf(likedPostId to vote), viewModel.userVotes.value)
+    }
+
+    @Test
+    fun toggleVote_savesUsersVote() = runTest {
+        val viewModel = feedViewModelFollowingVotes(FakeVoteRepository())
+        val ballot = PostBallot(likedPostId, VOTE_ROUND, userVote = null)
+
+        viewModel.toggleVote(ballot, POSSUM)
+
+        val expected = mapOf(likedPostId to AnimalVote(POSSUM, VOTE_ROUND))
+        assertEquals(expected, viewModel.userVotes.value)
+    }
+
+    @Test
+    fun reclassify_reclassifiesPost() = runTest {
+        val votes = FakeVoteRepository()
+        val viewModel = feedViewModelFollowingVotes(votes)
+
+        viewModel.reclassify(likedPostId, possum)
+
+        assertEquals(mapOf(likedPostId to possum), votes.reclassifiedAnimals.value)
+    }
+
     private fun feedViewModel(
         repository: PostRepository = FakePostRepository(),
         likes: LikeRepository = FakeLikeRepository(),
         account: AccountRepository = FakeAccountRepository(USER_UID),
         follows: FollowRepository = FakeFollowRepository(),
-        postsDispatcher: CoroutineDispatcher = UnconfinedTestDispatcher()
+        postsDispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(),
+        votes: VoteRepository = FakeVoteRepository(),
+        bookmarks: BookmarkRepository = FakeBookmarkRepository(),
+        postLookup: PostLookup = FakePostLookup(SAMPLE_POSTS),
+        roughLocationSource: RoughLocationSource = RoughLocationSource { null }
     ): FeedViewModel = FeedViewModel(
         postRepository = repository,
         postLiker = PostLiker(likes),
+        postVoter = PostVoter(votes),
+        postBookmarker = PostBookmarker(bookmarks),
         postDeleter = PostDeleter(
             postRepository = repository,
             photoRepository = FakePhotoRepository(),
@@ -492,7 +836,9 @@ class FeedViewModelTest {
         accountRepository = account,
         followRepository = follows,
         showInFeedRequest = showInFeedRequest,
+        postLookup = postLookup,
         showOnMapRequest = showOnMapRequest,
+        roughLocationSource = roughLocationSource,
         postsDispatcher = postsDispatcher,
         clock = clock,
         sharing = SharingStarted.WhileSubscribed()
@@ -504,14 +850,20 @@ class FeedViewModelTest {
         repository: PostRepository = FakePostRepository(),
         likes: LikeRepository = FakeLikeRepository(),
         account: AccountRepository = FakeAccountRepository(USER_UID),
-        follows: FollowRepository = FakeFollowRepository()
+        follows: FollowRepository = FakeFollowRepository(),
+        bookmarks: BookmarkRepository = FakeBookmarkRepository(),
+        postLookup: PostLookup = FakePostLookup(SAMPLE_POSTS),
+        roughLocationSource: RoughLocationSource = RoughLocationSource { null }
     ): FeedViewModel {
         val viewModel = feedViewModel(
             repository,
             likes,
             account,
             follows,
-            postsDispatcher = UnconfinedTestDispatcher(testScheduler)
+            postsDispatcher = UnconfinedTestDispatcher(testScheduler),
+            bookmarks = bookmarks,
+            postLookup = postLookup,
+            roughLocationSource = roughLocationSource
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
@@ -519,21 +871,32 @@ class FeedViewModelTest {
         return viewModel
     }
 
-    // Newest first: the friend's two posts, with a post by someone the user follows who doesn't
-    // follow back, and the user's own, between them.
-    private val postsByFriendAndOthers = listOf(
-        postBy(FRIEND_UID, FRIENDS_NEWER_POST_ID, Duration.ofMinutes(5)),
-        postBy(FOLLOWED_UID, FOLLOWED_POST_ID, Duration.ofMinutes(30)),
+    // The user's votes follow [votes] while the test collects them, as they do in the app while
+    // Feed collects them.
+    private fun TestScope.feedViewModelFollowingVotes(votes: VoteRepository): FeedViewModel {
+        val viewModel = feedViewModel(
+            postsDispatcher = UnconfinedTestDispatcher(testScheduler),
+            votes = votes
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.userVotes.collect()
+        }
+        return viewModel
+    }
+
+    // Newest first: the two posts of the user the user follows, with a post by a follower they
+    // don't follow back, and the user's own, between them.
+    private val postsByFollowedAndOthers = listOf(
+        postBy(FOLLOWED_UID, FOLLOWED_NEWER_POST_ID, Duration.ofMinutes(5)),
+        postBy(FOLLOWER_UID, FOLLOWER_POST_ID, Duration.ofMinutes(30)),
         postBy(USER_UID, NEW_POST_ID, Duration.ofHours(1)),
-        postBy(FRIEND_UID, FRIENDS_OLDER_POST_ID, Duration.ofHours(3))
+        postBy(FOLLOWED_UID, FOLLOWED_OLDER_POST_ID, Duration.ofHours(3))
     )
 
-    // The user and FRIEND_UID follow each other; the user follows FOLLOWED_UID, who doesn't
-    // follow back.
+    // The user follows FOLLOWED_UID, and FOLLOWER_UID follows the user, who doesn't follow back.
     private fun followsOfUser() = FakeFollowRepository().apply {
-        addFollow(USER_UID, FRIEND_UID)
-        addFollow(FRIEND_UID, USER_UID)
         addFollow(USER_UID, FOLLOWED_UID)
+        addFollow(FOLLOWER_UID, USER_UID)
     }
 
     private fun postBy(authorUid: String, id: String, ago: Duration) =
@@ -546,6 +909,18 @@ class FeedViewModelTest {
     )
 
     private fun FeedUiState.shownPostIds(): List<String> = listedPosts.rows.map(posts::id)
+
+    // The ID of the post at [FeedUiState.positionToShow], or null if there's none.
+    private fun FeedUiState.postIdToShow(): String? =
+        positionToShow?.let { position -> posts.id(listedPosts.rows[position]) }
+
+    // Scrolls to the post to show, if the feed lists it, then clears the request, as FeedScreen
+    // does.
+    private fun FeedViewModel.scrollToPostToShow() {
+        if (uiState.value.positionToShow != null) {
+            clearPostToShow()
+        }
+    }
 
     // Posts whose like counts a test changes, as other users' likes do.
     private class LikedPostRepository(initialPosts: List<Post>) :

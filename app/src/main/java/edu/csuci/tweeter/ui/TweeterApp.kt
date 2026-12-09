@@ -27,8 +27,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import edu.csuci.tweeter.R
-import edu.csuci.tweeter.ui.animal.AnimalPostsRoute
-import edu.csuci.tweeter.ui.animal.addAnimalPostsScreen
+import edu.csuci.tweeter.ui.animal.AnimalRoute
+import edu.csuci.tweeter.ui.animal.addAnimalScreen
 import edu.csuci.tweeter.ui.auth.CreateAccountRoute
 import edu.csuci.tweeter.ui.auth.LogInRoute
 import edu.csuci.tweeter.ui.auth.addCreateAccountScreen
@@ -51,8 +51,18 @@ import edu.csuci.tweeter.ui.profile.UserProfileRoute
 import edu.csuci.tweeter.ui.profile.addEditProfileScreen
 import edu.csuci.tweeter.ui.profile.addProfileScreen
 import edu.csuci.tweeter.ui.profile.addUserProfileScreen
+import edu.csuci.tweeter.ui.saved.SavedPostsRoute
+import edu.csuci.tweeter.ui.saved.addSavedPostsScreen
 import edu.csuci.tweeter.ui.search.SearchRoute
 import edu.csuci.tweeter.ui.search.addSearchScreen
+import edu.csuci.tweeter.ui.settings.FollowRequestsRoute
+import edu.csuci.tweeter.ui.settings.SettingsRoute
+import edu.csuci.tweeter.ui.settings.addFollowRequestsScreen
+import edu.csuci.tweeter.ui.settings.addSettingsScreen
+import edu.csuci.tweeter.ui.voting.VotingRoute
+import edu.csuci.tweeter.ui.voting.addVotingScreen
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * Bottom-bar items in display order.
@@ -120,10 +130,14 @@ internal val BOTTOM_BAR_ITEMS: List<BottomBarItem> = listOf(
  * counts as shown while the NavHost composes none of those screens, which follows what the
  * NavHost draws rather than the back stack, which changes a few frames earlier.
  *
+ * Each time [feedOpenings] emits, as when a notification about a post is tapped, the app opens
+ * the feed itself, as pressing Home does.
+ *
  * @param modifier Applied to the whole app
+ * @param feedOpenings Asks the app to open the feed, which then shows the post it was asked to.
  */
 @Composable
-fun TweeterApp(modifier: Modifier = Modifier) {
+fun TweeterApp(modifier: Modifier = Modifier, feedOpenings: Flow<Unit> = emptyFlow()) {
     val navController = rememberNavController()
     val mapCover = rememberSaveable(saver = MapCover.Saver) {
         MapCover(hidesMapUntilCounted = true)
@@ -137,6 +151,9 @@ fun TweeterApp(modifier: Modifier = Modifier) {
         if (isOnMap) {
             hasOpenedMap = true
         }
+    }
+    LaunchedEffect(feedOpenings) {
+        feedOpenings.collect { navController.navigateToFeed() }
     }
     val isOnEditProfile = destination?.hasRoute(EditProfileRoute::class) == true
     // Every navigation changes the top of the back stack, so it's found again only then.
@@ -226,10 +243,33 @@ private fun TweeterNavHost(
                 launchSingleTop = true
             }
         }
+        val openAnimal = { animal: String ->
+            navController.navigate(AnimalRoute(animal)) {
+                launchSingleTop = true
+            }
+        }
+        val openVoting = { postId: String ->
+            navController.navigate(VotingRoute(postId)) {
+                launchSingleTop = true
+            }
+        }
+        val openSavedPosts = {
+            navController.navigate(SavedPostsRoute) {
+                launchSingleTop = true
+            }
+        }
+        val openSettings: () -> Unit = {
+            navController.navigate(SettingsRoute) {
+                launchSingleTop = true
+            }
+        }
+
         addFeedScreen(
             onShowOnMap = { navController.navigateToTopLevel(MapRoute) },
             onLogIn = openLogIn,
             onOpenProfile = openUserProfile,
+            onOpenAnimal = openAnimal,
+            onOpenVoting = openVoting,
             topBarActions = {
                 ProfileButton(
                     onClick = {
@@ -242,16 +282,19 @@ private fun TweeterNavHost(
         )
         addSearchScreen(
             onOpenProfile = openUserProfile,
-            onOpenAnimal = { animal ->
-                navController.navigate(AnimalPostsRoute(animal)) {
-                    launchSingleTop = true
-                }
-            }
+            onOpenAnimal = openAnimal
         )
-        addAnimalPostsScreen(
+        addAnimalScreen(
             onBack = { navController.navigateUp() },
             onShowOnMap = { navController.navigateToTopLevel(MapRoute) },
             onOpenProfile = openUserProfile,
+            onLogIn = openLogIn,
+            onOpenAnimal = openAnimal,
+            onOpenVoting = openVoting
+        )
+        addVotingScreen(
+            onBack = { navController.navigateUp() },
+            onOpenAnimal = openAnimal,
             onLogIn = openLogIn
         )
         addPostScreen(
@@ -268,7 +311,17 @@ private fun TweeterNavHost(
                 navController.navigate(EditProfileRoute) {
                     launchSingleTop = true
                 }
-            }
+            },
+            onOpenSavedPosts = openSavedPosts,
+            onOpenSettings = openSettings
+        )
+        addSavedPostsScreen(
+            onBack = { navController.navigateUp() },
+            onShowOnMap = { navController.navigateToTopLevel(MapRoute) },
+            onOpenProfile = openUserProfile,
+            onLogIn = openLogIn,
+            onOpenAnimal = openAnimal,
+            onOpenVoting = openVoting
         )
         addUserProfileScreen(
             onBack = { navController.navigateUp() },
@@ -278,9 +331,34 @@ private fun TweeterNavHost(
                 navController.navigate(EditProfileRoute) {
                     launchSingleTop = true
                 }
-            }
+            },
+            onOpenSavedPosts = openSavedPosts,
+            onOpenSettings = openSettings
         )
         addEditProfileScreen(onClose = { navController.navigateUp() })
+        addSettingsScreen(
+            onBack = { navController.navigateUp() },
+            onLoggedOut = {
+                if (!navController.popBackStack(ProfileRoute, inclusive = false)) {
+                    navController.navigateUp()
+                }
+            },
+            onOpenFollowRequests = {
+                navController.navigate(FollowRequestsRoute) {
+                    launchSingleTop = true
+                }
+            }
+        )
+
+        addFollowRequestsScreen(
+            onBack = {
+                navController.popBackStack<FollowRequestsRoute>(inclusive = true)
+            },
+            settingsEntry = {
+                navController.getBackStackEntry(SettingsRoute)
+            }
+        )
+
         addLogInScreen(
             onBack = { navController.navigateUp() },
             onAuthenticated = { navController.popBackStack() }
