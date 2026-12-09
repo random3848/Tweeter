@@ -111,7 +111,7 @@ fun VotingScreen(
                                 PickAnimalButton(
                                     label = R.string.animal_vote_name,
                                     posterNote = R.string.animal_vote_dialog_name_note,
-                                    onPick = viewModel::suggestAnimal
+                                    onPick = viewModel::nameAnimal
                                 )
                             }
                         ),

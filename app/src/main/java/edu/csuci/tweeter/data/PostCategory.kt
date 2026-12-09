@@ -27,7 +27,7 @@ enum class PostCategory(private val iconicTaxonName: String?) {
     MOLLUSKS("Mollusca"),
 
     /** Any other animal, or a post saved without a group. */
-    ANIMALS(null);
+    OTHER_ANIMALS(null);
 
     companion object {
         private val byIconicTaxonName: Map<String, PostCategory> =
@@ -37,9 +37,9 @@ enum class PostCategory(private val iconicTaxonName: String?) {
 
         /**
          * Returns the category for an iNaturalist [iconicTaxonName] such as "Aves", or
-         * [ANIMALS] when it is null or not one of the listed groups.
+         * [OTHER_ANIMALS] when it is null or not one of the listed groups.
          */
         fun fromIconicTaxonName(iconicTaxonName: String?): PostCategory =
-            byIconicTaxonName[iconicTaxonName] ?: ANIMALS
+            byIconicTaxonName[iconicTaxonName] ?: OTHER_ANIMALS
     }
 }

@@ -84,7 +84,7 @@ class PostTableTest {
     fun category_postWithoutGroup_returnsAnimals() {
         val table = PostTable.of(listOf(SAMPLE_POSTS[0].copy(iconicTaxonName = "")))
 
-        assertEquals(PostCategory.ANIMALS, table.category(0))
+        assertEquals(PostCategory.OTHER_ANIMALS, table.category(0))
     }
 
     @Test
@@ -125,7 +125,7 @@ class PostTableTest {
 
         val table = PostTable.of(listOf(post))
 
-        assertEquals(PostCategory.ANIMALS, table.category(0))
+        assertEquals(PostCategory.OTHER_ANIMALS, table.category(0))
     }
 
     @Test

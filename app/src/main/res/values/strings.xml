@@ -97,7 +97,7 @@
     <string name="category_insects">Insects</string>
     <string name="category_arachnids">Arachnids</string>
     <string name="category_mollusks">Mollusks</string>
-    <string name="category_animals">Other animals</string>
+    <string name="category_other_animals">Other animals</string>
     <string name="filter_location_unavailable">Turn on location to filter by distance.</string>
     <string name="feed_filter">Filter</string>
     <string name="feed_filter_count">Filter · %d</string>

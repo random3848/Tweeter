@@ -16,5 +16,5 @@ val PostCategory.labelRes: Int
         PostCategory.INSECTS -> R.string.category_insects
         PostCategory.ARACHNIDS -> R.string.category_arachnids
         PostCategory.MOLLUSKS -> R.string.category_mollusks
-        PostCategory.ANIMALS -> R.string.category_animals
+        PostCategory.OTHER_ANIMALS -> R.string.category_other_animals
     }

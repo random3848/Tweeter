@@ -21,11 +21,11 @@ class PostCategoryTest {
 
     @Test
     fun fromIconicTaxonName_animalia_returnsAnimals() {
-        assertEquals(PostCategory.ANIMALS, PostCategory.fromIconicTaxonName("Animalia"))
+        assertEquals(PostCategory.OTHER_ANIMALS, PostCategory.fromIconicTaxonName("Animalia"))
     }
 
     @Test
     fun fromIconicTaxonName_null_returnsAnimals() {
-        assertEquals(PostCategory.ANIMALS, PostCategory.fromIconicTaxonName(null))
+        assertEquals(PostCategory.OTHER_ANIMALS, PostCategory.fromIconicTaxonName(null))
     }
 }

@@ -27,7 +27,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import edu.csuci.tweeter.R
-import edu.csuci.tweeter.data.Animal
 import edu.csuci.tweeter.data.AnimalSuggestion
 import edu.csuci.tweeter.data.PostBallot
 import edu.csuci.tweeter.ui.theme.LocalVoteColors

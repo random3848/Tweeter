@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.update
  * tally here counts as unreadable ([getVoteTally] is null); a vote on it is taken to be in the
  * request's round, and changes only the user's votes. Each reclassification is also recorded in
  * [reclassifiedAnimals], since the post repository holds the posts.
+ * The group each vote sends is recorded in [votedGroups].
  */
 class FakeVoteRepository(
     initialVotes: Map<String, AnimalVote> = emptyMap(),
@@ -27,6 +28,10 @@ class FakeVoteRepository(
     /** The animal each reclassified post now names, by the post's ID. */
     val reclassifiedAnimals: StateFlow<Map<String, AnimalSuggestion>> =
         _reclassifiedAnimals.asStateFlow()
+    private val _votedGroups = MutableStateFlow(emptyMap<String, String>())
+
+    /** The group the latest vote on each post sent, by the post's ID; empty when it sent none. */
+    val votedGroups: StateFlow<Map<String, String>> = _votedGroups.asStateFlow()
 
     override fun getVotes(): Flow<Map<String, AnimalVote>> = votes
 
@@ -39,6 +44,7 @@ class FakeVoteRepository(
         val change = request.changeFrom(votes.value[request.postId], postRound) ?: return
         val countsAfter = voteCountsAfter(change, tally?.voteCounts.orEmpty())
         votes.update { current -> current.withVoteOf(change) }
+        _votedGroups.update { it + (request.postId to change.iconicTaxonName) }
         if (tally != null) {
             tallies.update { it + (request.postId to tally.copy(voteCounts = countsAfter)) }
         }

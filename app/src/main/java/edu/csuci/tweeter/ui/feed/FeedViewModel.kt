@@ -204,7 +204,8 @@ class FeedViewModel(
             .filterNotNull()
 
     // The posts the feed lists, as shown and filters pick them, and the post another screen asked
-    // it to show.
+    // it to show, which is shown among everyone's posts with the filters cleared, or withdrawn when
+    // the feed doesn't list it.
     @OptIn(ExperimentalCoroutinesApi::class)
     private val listedFeed: Flow<ListedFeed> =
         combine(

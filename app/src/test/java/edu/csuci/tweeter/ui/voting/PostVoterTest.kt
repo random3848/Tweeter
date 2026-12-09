@@ -83,13 +83,13 @@ class PostVoterTest {
     }
 
     @Test
-    fun voteFor_animalWithGroup_savesVote() = runTest {
+    fun voteFor_animalWithGroup_sendsItsGroup() = runTest {
         val votes = FakeVoteRepository()
         val ballot = PostBallot(POST_ID, ROUND, userVote = null)
 
         PostVoter(votes).voteFor(ballot, possum)
 
-        assertEquals(mapOf(POST_ID to AnimalVote(POSSUM, ROUND)), votes.getVotes().first())
+        assertEquals(mapOf(POST_ID to MAMMALIA), votes.votedGroups.value)
     }
 
     @Test

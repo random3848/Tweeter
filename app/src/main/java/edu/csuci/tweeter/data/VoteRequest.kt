@@ -7,8 +7,8 @@ package edu.csuci.tweeter.data
  * @property postId The post voted on.
  * @property round The post's [Post.voteRound] the screen showed, which the vote is cast in.
  * @property animal The animal to vote for, or null to take the vote back.
- * @property iconicTaxonName The iNaturalist group of [animal], saved with the post's votes for
- *     it; empty when unknown, or when the vote is for an animal that already has votes.
+ * @property iconicTaxonName The iNaturalist group of [animal]; empty when unknown. The post keeps
+ *     it only if it has no group for [animal] yet ([voteGroupsAfter]).
  */
 data class VoteRequest(
     val postId: String,

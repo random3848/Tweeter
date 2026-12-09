@@ -131,32 +131,48 @@ service cloud.firestore {
           && staysWithinAnimalCap(before, after);
     }
 
-    // Whether the vote groups [after] follow what happened to [animal] in the vote counts: its
-    // group is gone once its counts are, a group it already had stays, and a new or missing one
-    // is text of at most 32 characters, as for iconicTaxonName.
-    function groupFollowsCount(countsAfter, groupsBefore, groupsAfter, animal) {
-      return ((animal in countsAfter) || !(animal in groupsAfter))
-          && (!(animal in groupsBefore)
-              || !(animal in countsAfter)
-              || groupsAfter.get(animal, '') == groupsBefore.get(animal, ''))
-          && groupsAfter.get(animal, '') is string
-          && groupsAfter.get(animal, '').size() <= 32;
-    }
+        // Whether the vote groups follow what happened to [animal], which gained a vote: its group
+        // is gone once its counts are, a group it already had stays, and a new or missing one is
+        // text of at most 32 characters, as for iconicTaxonName.
+        function groupFollowsGain(countsAfter, groupsBefore, groupsAfter, animal) {
+          return ((animal in countsAfter) || !(animal in groupsAfter))
+              && (!(animal in groupsBefore)
+                  || !(animal in countsAfter)
+                  || groupsAfter.get(animal, '') == groupsBefore.get(animal, ''))
+              && groupsAfter.get(animal, '') is string
+              && groupsAfter.get(animal, '').size() <= 32;
+        }
 
-    // Whether the vote groups [after] differ from [before] only in the group of [animal], which
-    // follows the vote counts [countsAfter], and hold groups only for animals with votes.
-    function groupsFollowOne(countsAfter, groupsBefore, groupsAfter, animal) {
-      return groupsAfter.diff(groupsBefore).affectedKeys().hasOnly([animal])
-          && groupsAfter.keys().hasOnly(countsAfter.keys())
-          && groupFollowsCount(countsAfter, groupsBefore, groupsAfter, animal);
-    }
+        // The same for [animal], which lost a vote: its group is gone once its counts are, and
+        // otherwise stays exactly as it was, so a vote taken back or moved can't set a group.
+        function groupFollowsLoss(countsAfter, groupsBefore, groupsAfter, animal) {
+          return (!(animal in countsAfter) && !(animal in groupsAfter))
+              || ((animal in countsAfter)
+                  && (animal in groupsAfter) == (animal in groupsBefore)
+                  && groupsAfter.get(animal, '') == groupsBefore.get(animal, ''));
+        }
+
+        // Whether the vote groups [after] differ from [before] only in the group of [animal], which
+        // gained a vote, and hold groups only for animals with votes.
+        function groupsFollowGain(countsAfter, groupsBefore, groupsAfter, animal) {
+          return groupsAfter.diff(groupsBefore).affectedKeys().hasOnly([animal])
+              && groupsAfter.keys().hasOnly(countsAfter.keys())
+              && groupFollowsGain(countsAfter, groupsBefore, groupsAfter, animal);
+        }
+
+        // The same for [animal], which lost a vote.
+        function groupsFollowLoss(countsAfter, groupsBefore, groupsAfter, animal) {
+          return groupsAfter.diff(groupsBefore).affectedKeys().hasOnly([animal])
+              && groupsAfter.keys().hasOnly(countsAfter.keys())
+              && groupFollowsLoss(countsAfter, groupsBefore, groupsAfter, animal);
+        }
 
     // The same for a vote moved from animal [from] to animal [to].
     function groupsFollowMove(countsAfter, groupsBefore, groupsAfter, from, to) {
       return groupsAfter.diff(groupsBefore).affectedKeys().hasOnly([from, to])
           && groupsAfter.keys().hasOnly(countsAfter.keys())
-          && groupFollowsCount(countsAfter, groupsBefore, groupsAfter, from)
-          && groupFollowsCount(countsAfter, groupsBefore, groupsAfter, to);
+          && groupFollowsLoss(countsAfter, groupsBefore, groupsAfter, from)
+          && groupFollowsGain(countsAfter, groupsBefore, groupsAfter, to);
     }
 
     // The fields and limits match ProfileDocument and UserProfile in the app.
@@ -504,20 +520,20 @@ service cloud.firestore {
         let hadVote = exists(votePath(postId)) && get(votePath(postId)).data.round == round;
         let hasVote = existsAfter(votePath(postId))
             && getAfter(votePath(postId)).data.round == round;
-        return (!hadVote && hasVote
-                && addsVote(before, after, getAfter(votePath(postId)).data.animal)
-                && groupsFollowOne(after, groupsBefore, groupsAfter,
-                                   getAfter(votePath(postId)).data.animal))
-            || (hadVote && !hasVote
-                && removesVote(before, after, get(votePath(postId)).data.animal)
-                && groupsFollowOne(after, groupsBefore, groupsAfter,
-                                   get(votePath(postId)).data.animal))
-            || (hadVote && hasVote
-                && movesVote(before, after, get(votePath(postId)).data.animal,
-                             getAfter(votePath(postId)).data.animal)
-                && groupsFollowMove(after, groupsBefore, groupsAfter,
-                                    get(votePath(postId)).data.animal,
-                                    getAfter(votePath(postId)).data.animal));
+                        return (!hadVote && hasVote
+                                && addsVote(before, after, getAfter(votePath(postId)).data.animal)
+                                && groupsFollowGain(after, groupsBefore, groupsAfter,
+                                                    getAfter(votePath(postId)).data.animal))
+                            || (hadVote && !hasVote
+                                && removesVote(before, after, get(votePath(postId)).data.animal)
+                                && groupsFollowLoss(after, groupsBefore, groupsAfter,
+                                                    get(votePath(postId)).data.animal))
+                            || (hadVote && hasVote
+                                && movesVote(before, after, get(votePath(postId)).data.animal,
+                                             getAfter(votePath(postId)).data.animal)
+                                && groupsFollowMove(after, groupsBefore, groupsAfter,
+                                                    get(votePath(postId)).data.animal,
+                                                    getAfter(votePath(postId)).data.animal));
       }
     }
 

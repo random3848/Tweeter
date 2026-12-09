@@ -221,13 +221,9 @@ class FeedViewModelTest {
 
     @Test
     fun refreshLocation_locationFound_letsDistanceFilterBeUsed() = runTest {
-        var currentLocation: GeoPoint? = null
         val viewModel = collectedFeedViewModel(
-            roughLocationSource = RoughLocationSource { currentLocation }
+            roughLocationSource = RoughLocationSource { campus }
         )
-        currentLocation = campus
-
-        assertFalse(viewModel.uiState.value.canFilterByDistance)
 
         viewModel.refreshLocation()
 

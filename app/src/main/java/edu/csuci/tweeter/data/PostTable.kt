@@ -92,7 +92,7 @@ class PostTable private constructor(
      * The [PostCategory] of the post in [row]: the group of the animal it shows
      * ([shownAnimal]). That is the group the poster saved while the post shows the poster's
      * animal, and the group saved with the votes once another animal wins.
-     * [PostCategory.ANIMALS] when that animal's group isn't known.
+     * [PostCategory.OTHER_ANIMALS] when that animal's group isn't known.
      */
     fun category(row: Int): PostCategory = PostCategory.entries[categories[row].toInt()]
 

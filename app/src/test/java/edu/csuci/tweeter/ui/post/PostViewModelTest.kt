@@ -798,7 +798,7 @@ class PostViewModelTest {
 
         viewModel.uploadPhoto(caption = "", animal = null, confidence = null)
 
-        assertEquals(PostCategory.ANIMALS, firstPostCategory())
+        assertEquals(PostCategory.OTHER_ANIMALS, firstPostCategory())
     }
 
     @Test
